@@ -1,0 +1,39 @@
+// src/services/userService.ts
+import api from './api';
+
+interface ApiResponse {
+  items: OrdemDeServico[];
+}
+
+// Tipagem da resposta esperada (opcional, mas recomendado)
+interface OrdemDeServico {
+  id: number;               // ID único do cliente
+  clienteId: number;         // ID relacionado ao cliente
+  protocolo: string;         // Protocolo da solicitação
+  dataSolicitacao: string;   // Data de solicitação no formato ISO (ISO 8601)
+  status: string;            // Status da solicitação
+  nomeCliente: string;       // Nome do cliente
+  endereco: string;          // Endereço do cliente (Rua, número)
+  complemento?: string;      // Complemento do endereço (opcional)
+  CEP: string;               // Código Postal (CEP) no formato string
+  bairro: string;            // Bairro do endereço
+  cidade: string;            // Cidade do cliente
+  uf: string;                // Unidade Federativa (Estado) do cliente
+  capacidade: number;        // Capacidade em uma unidade específica (ex: toneladas)
+  condensadores: number;     // Número de condensadores
+  evaporadores: number;      // Número de evaporadores
+  dataAtendimento: string;   // Data de atendimento no formato ISO (ISO 8601)
+  dataLote: string;          // Data do lote no formato ISO (ISO 8601)
+  tecnicoId: number;         // ID do técnico responsável
+  instaladorId: number;      // ID do instalador responsável
+}
+
+// Função para buscar dados dos usuários
+export const fetchUsers = async (): Promise<ApiResponse[]> => {
+  try {
+    const response = await api.get<ApiResponse[]>(`/orderService/all`); // Fazendo uma chamada GET para '/users'
+    return response.data; // Retorna os dados da resposta
+  } catch (error) {
+    throw new Error('Erro ao buscar usuários');
+  }
+};

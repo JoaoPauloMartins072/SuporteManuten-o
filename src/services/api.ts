@@ -1,10 +1,11 @@
-// const API_URL = 'https://api.exemplo.com';
+import axios from 'axios';
 
-// export const fetchData = async () => {
-//   try {
-//     const response = await fetch(`${API_URL}/dados`);
-//     return await response.json();
-//   } catch (error) {
-//     console.error(error);
-//   }
-// };
+const api = axios.create({
+  baseURL: `https://localhost:7210/api/`, // URL base da sua API
+  timeout: 10000, // Timeout opcional
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+export default api;
