@@ -34,6 +34,15 @@ export const fetchUsers = async (): Promise<ApiResponse[]> => {
     const response = await api.get<ApiResponse[]>(`/orderService/all`); // Fazendo uma chamada GET para '/users'
     return response.data; // Retorna os dados da resposta
   } catch (error) {
-    throw new Error('Erro ao buscar usuários');
+    throw new Error('Erro ao buscar usuários', error);
+  }
+};
+
+export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico> => {
+  try {
+    const response = await api.get<OrdemDeServico>(`/orderService/${ordemId}`); // Usando o ID para buscar uma ordem específica
+    return response.data; // Retorna os dados da ordem
+  } catch (error) {
+    throw new Error('Erro ao buscar os detalhes da ordem');
   }
 };

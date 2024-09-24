@@ -1,7 +1,9 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { fetchUsers } from '../services/buscarOs';
+import { NavigationProp, useNavigation } from '@react-navigation/native';
+import { RootStackParamList } from '../types/NavigationTypes';
 
 // Interface para a resposta da API
 interface ApiResponse {
@@ -30,60 +32,61 @@ interface OrdemDeServico {
   instaladorId: number;
 }
 
-
 const OsAgendados: React.FC = () => {
-  const [ordens, setOrdensDeServico] = useState<OrdemDeServico[]>([]); // Mantém o tipo OrdemDeServico[]
-  const [totalItems, setTotalItems] = useState<number>(0);
-  const [pageNumber, setPageNumber] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(10);
+  const [ordens, setOrdensDeServico] = useState<OrdemDeServico[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
   useEffect(() => {
     const loadUsers = async () => {
       try {
-        const response: ApiResponse = await fetchUsers(); // Chama a API com a paginação
+        const response: ApiResponse = await fetchUsers();
+        console.log(response); // Adicione este log para verificar a estrutura da resposta
         const { items } = response;
-        console.log('Dados recebidos:', response);
-        console.log('Itens recebidos:', items);
-        if (response.items && response.items.length > 0) {
-          setOrdensDeServico(response.items); // Define as ordens de serviço com os itens da resposta
-       
-        } else {
-          setError('Dados de ordem de serviço não encontrados');
-        }
+        setOrdensDeServico(items);
       } catch (err) {
         setError('Erro ao carregar ordens de serviço');
-        console.error('Erro ao carregar ordens de serviço:', err);
       } finally {
         setLoading(false);
       }
     };
-
     loadUsers();
-  }, [pageNumber, pageSize]);
+  }, []);
 
-  if (loading) return <Text>Carregando...</Text>;
+  React.useLayoutEffect(() => {
+    
+      navigation.setOptions({ title: `Todas as ordens:` });
+    
+  }, [navigation]);
+
+  if (loading) return <Text>Carregando detalhes...</Text>;
   if (error) return <Text>{error}</Text>;
 
   const renderItem = ({ item }: { item: OrdemDeServico }) => {
     return (
-      <View style={styles.card}>
+      <TouchableOpacity 
+        style={styles.card} 
+        onPress={() => navigation.navigate('DetalheOrdem', { ordemId: item.id })}
+      >
         <Text style={styles.cardTitle}>ID: {item.id}</Text>
         <Text>Protocolo: {item.protocolo}</Text>
         <Text>Status: {item.status}</Text>
         <Text>Nome do Cliente: {item.nomeCliente}</Text>
         <Text>Endereço: {item.endereco}</Text>
-      </View>
+      </TouchableOpacity>
     );
   };
+
+  if (loading) return <Text>Carregando...</Text>;
+  if (error) return <Text>{error}</Text>;
 
   return (
     <View style={styles.container}>
       <FlatList
-        data={ordens} // Passa diretamente o estado ordens
+        data={ordens}
         renderItem={renderItem}
-        keyExtractor={(item) => item.id.toString()} // Use o ID para a chave
+        keyExtractor={(item) => item.id.toString()}
       />
     </View>
   );
@@ -109,20 +112,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 5,
-  },
-  pagination: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginVertical: 10,
-  },
-  paginationButton: {
-    backgroundColor: '#007BFF',
-    padding: 10,
-    borderRadius: 5,
-  },
-  paginationButtonText: {
-    color: '#FFF',
   },
 });
 
