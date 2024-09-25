@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { fetchOrderDetails } from '../services/buscarOs';
+import FormularioOrdem from '../components/FormularioOrdem';
 
 interface OrdemDeServico {
   id: number;
@@ -30,6 +31,7 @@ const DetalheOrdem: React.FC = () => {
     const loadOrderDetails = async () => {
       try {
         const ordemData = await fetchOrderDetails(ordemId);
+        console.log('Ordem recebida:', ordemData);
         setOrdem(ordemData);
       } catch (err) {
         setError('Erro ao carregar detalhes da ordem');
@@ -61,7 +63,13 @@ const DetalheOrdem: React.FC = () => {
           <Text style={styles.text}>Nome do Cliente: {ordem.nomeCliente}</Text>
           <Text style={styles.text}>Endereço: {ordem.endereco}</Text>
           <Text style={styles.text}>Cidade: {ordem.cidade}, {ordem.uf}</Text>
+
+          
+          <FormularioOrdem />
+          
         </>
+        
+        
       ) : (
         <Text>Ordem não encontrada.</Text>
       )}

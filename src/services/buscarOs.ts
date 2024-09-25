@@ -2,8 +2,19 @@
 import api from './api';
 
 interface ApiResponse {
-  items: OrdemDeServico[];
+  items: QuizItem[]; // Altere para o tipo correto se necessário
+  resultado: string;  // Mantém o campo resultado
 }
+
+interface QuizItem {
+  id: number;               // ID do item do quiz
+  pergunta: string;         // Pergunta do quiz
+  obrigatorio: boolean;      // Se a pergunta é obrigatória
+  imagemObrigatoria: boolean; // Se a imagem é obrigatória
+  principal: boolean;        // Se é uma pergunta principal
+  idPai: number;            // ID do pai, se aplicável
+}
+
 
 // Tipagem da resposta esperada (opcional, mas recomendado)
 interface OrdemDeServico {
@@ -45,4 +56,18 @@ export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico
   } catch (error) {
     throw new Error('Erro ao buscar os detalhes da ordem');
   }
+};
+
+export const fetchQuizData = async (): Promise<ApiResponse> => {
+  try {
+    const response = await api.get<ApiResponse>(`/quiz/all?pageNumber=1&pageSize=40`); // Ajuste o endpoint conforme necessário
+    return response.data;
+  } catch (error) {
+    throw new Error('Erro ao buscar dados do quiz');
+  }
+};
+
+export const submitFormData = async (ordemId: number): Promise<void> => {
+  // await api.post<OrdemDeServico>(`/quiz/${ordemId}`); // Ajuste o endpoint conforme necessário
+  console.log()
 };
