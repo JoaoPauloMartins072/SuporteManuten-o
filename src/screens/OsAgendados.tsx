@@ -55,9 +55,7 @@ const OsAgendados: React.FC = () => {
   }, []);
 
   React.useLayoutEffect(() => {
-    
-      navigation.setOptions({ title: `Todas as ordens:` });
-    
+    navigation.setOptions({ title: `Todas as ordens:` });
   }, [navigation]);
 
   if (loading) return <Text>Carregando detalhes...</Text>;
@@ -65,21 +63,20 @@ const OsAgendados: React.FC = () => {
 
   const renderItem = ({ item }: { item: OrdemDeServico }) => {
     return (
-      <TouchableOpacity 
-        style={styles.card} 
+    
+      <TouchableOpacity
+        style={styles.card}
         onPress={() => navigation.navigate('DetalheOrdem', { ordemId: item.id })}
       >
         <Text style={styles.cardTitle}>ID: {item.id}</Text>
-        <Text>Protocolo: {item.protocolo}</Text>
-        <Text>Status: {item.status}</Text>
-        <Text>Nome do Cliente: {item.nomeCliente}</Text>
-        <Text>Endereço: {item.endereco}</Text>
+        <Text style={styles.cardText}>Protocolo: {item.protocolo}</Text>
+        <Text style={styles.cardText}>Status: {item.status}</Text>
+        <Text style={styles.cardText}>Nome do Cliente: {item.nomeCliente}</Text>
+        <Text style={styles.cardText}>Endereço: {item.endereco}</Text>
       </TouchableOpacity>
+      
     );
   };
-
-  if (loading) return <Text>Carregando...</Text>;
-  if (error) return <Text>{error}</Text>;
 
   return (
     <View style={styles.container}>
@@ -98,21 +95,27 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   card: {
-    backgroundColor: '#f9f9f9',
+    backgroundColor: '#3f4a8e', // Cor secundária para os cards (azul escuro)
     padding: 20,
     marginVertical: 8,
     borderRadius: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
   },
   cardTitle: {
     fontSize: 18,
     fontWeight: 'bold',
+    color: '#fff', // Texto em branco para contraste no fundo azul
     marginBottom: 5,
   },
+  cardText: {
+    fontSize: 14,
+    color: '#fff', // Texto em branco para legibilidade
+  },
 });
+
 
 export default OsAgendados;

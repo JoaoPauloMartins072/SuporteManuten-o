@@ -6,6 +6,7 @@ import SettingsScreen from '../screens/SettingsScreen';
 import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import OsAgendados from '../screens/OsAgendados';
+import Comissionamento from '../components/Comissionamento';
 
 
 const Drawer = createDrawerNavigator();

@@ -39,7 +39,33 @@ interface OrdemDeServico {
   instaladorId: number;      // ID do instalador responsável
 }
 
+interface QuizImageItem {
+  id: number;
+  url: string;          // URL da imagem
+  descricao: string;     // Descrição da imagem
+  obrigatorio: boolean;  // Se a imagem é obrigatória
+}
+
+// Tipagem para a resposta da API
+interface QuizImagesResponse {
+  items: QuizImageItem[];
+  resultado: string;  // Campo genérico de resultado, se aplicável
+}
+
+
 // Função para buscar dados dos usuários
+export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
+  try {
+    // Requisição GET para a rota especificada
+    const response = await api.get<QuizImagesResponse>(
+      `https://localhost:7210/api/quizImages/all?PageNumber=1&PageSize=40`
+    );
+    return response.data; // Retorna os dados da resposta da API
+  } catch (error) {
+    throw new Error('Erro ao buscar as imagens do quiz');
+  }
+};
+
 export const fetchUsers = async (): Promise<ApiResponse[]> => {
   try {
     const response = await api.get<ApiResponse[]>(`/orderService/all`); // Fazendo uma chamada GET para '/users'

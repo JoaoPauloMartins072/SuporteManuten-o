@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Button, TextInput, Switch, StyleSheet, ScrollView } from 'react-native';
+import { Picker } from '@react-native-picker/picker'; // Importe o Picker
 import { fetchQuizData } from '../services/buscarOs';
+import { colors } from '../../assets/theme';
 
 interface QuizItem {
   id: number;
@@ -13,18 +15,20 @@ interface ApiResponse {
   resultado: string;
 }
 
-const FormularioOrdem: React.FC = () => {
+interface FormularioOrdemProps {
+  orderServiceId: number; // Nova prop para receber o ID da ordem de serviço
+}
+
+const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<ApiResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitSuccess, setSubmitSuccess] = useState<boolean>(false);
+  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean }>>({});
 
   useEffect(() => {
     const loadQuizData = async () => {
       try {
         const data: ApiResponse = await fetchQuizData();
-        console.log(data);
         setResultado(data);
       } catch (err) {
         setError('Erro ao carregar dados do quiz');
@@ -36,156 +40,171 @@ const FormularioOrdem: React.FC = () => {
     loadQuizData();
   }, []);
 
+  const handleSwitchChange = (id: number, value: boolean) => {
+    setFormData((prevData) => ({
+      ...prevData,
+      [id]: { ...prevData[id], approved: value },
+    }));
+  };
+
+  const handleTextChange = (id: number, value: string) => {
+    setFormData((prevData) => ({
+      ...prevData,
+      [id]: { ...prevData[id], text: value },
+    }));
+  };
+
+  const handleSelectChange = (id: number, value: string) => {
+    setFormData((prevData) => ({
+      ...prevData,
+      [id]: { ...prevData[id], selected: value },
+    }));
+  };
+
   const handleSubmit = async () => {
-    try {
-      setSubmitSuccess(true);
-      setSubmitError(null);
-    } catch (err) {
-      setSubmitError('Erro ao enviar o formulário');
-      setSubmitSuccess(false);
-    }
+    const respostas = resultado?.items
+      .filter((item) => item.idPai !== null)
+      .map((item) => ({
+        orderServiceId: orderServiceId, // ID fixo para todos os objetos
+        quizId: item.id, // ID da pergunta
+        response: formData[item.id]?.selected || '', // Resposta selecionada
+        reprovacao: formData[item.id]?.approved || false, // Valor booleano da reprovação
+        imagemUrl: 'https://grupoabr.com.br/wp-content/uploads/2020/11/tubos-metalon.jpg', // URL da imagem estática
+        observacao: formData[item.id]?.text || '', // Observação do campo de texto
+      }));
+
+    console.log('Respostas enviadas:', JSON.stringify(respostas, null, 2));
   };
 
   if (loading) return <Text>Carregando dados...</Text>;
   if (error) return <Text>{error}</Text>;
 
-  // Função que divide a pergunta em subtítulo e instruções
-  const processaPergunta = (pergunta: string) => {
-    const splitChar = "1."; // Caracter para dividir a string
-    const index = pergunta.indexOf(splitChar); // Encontrar o índice de "1."
-
-    console.log('Pergunta original:', pergunta); // Log da pergunta original
-    console.log('Índice de "1.":', index); // Log do índice encontrado
-
-    if (index !== -1) {
-      const perguntaParte1 = pergunta.substring(0, index).trim(); // Parte antes de "1."
-      const perguntaParte2 = pergunta.substring(index).trim(); // Parte a partir de "1."
-
-      console.log('Pergunta Parte 1:', perguntaParte1); // Log da parte 1
-      console.log('Pergunta Parte 2:', perguntaParte2); // Log da parte 2
-
-      // Agora vamos dividir a perguntaParte2 em partes, a cada número seguido de ponto
-
-      const partesInstrucoes = perguntaParte2
-        .split(/(?=\d+\.\s)/) // Divide a cada "n. "
-        .map(parte => parte.trim())
-        .filter(parte => parte.length > 0); // Remover strings vazias
-
-      console.log('Partes Instruções:', partesInstrucoes); // Log das partes de instruções
-
-      return {
-        pergunta: perguntaParte1, // Atualiza a pergunta
-        perguntaParte1,
-        perguntaParte2: partesInstrucoes, // Retorna um array de partes
-      };
-    }
-
-    console.log('Retornando item original'); // Log se "1." não for encontrado
-    return { pergunta, perguntaParte1: pergunta, perguntaParte2: [] }; // Retorna item original se "1." não for encontrado
-  };
-
   return (
-    <ScrollView contentContainerStyle={styles.scrollContainer}>
-      <View style={styles.container}>
-        {resultado && resultado.items && (
-          <View>
-            {resultado.items
-              .filter((item) => item.idPai === null)
-              .sort((a, b) => a.id - b.id)
-              .map((titulo) => (
-                <View key={titulo.id} style={styles.itemContainer}>
-                  {/* Título destacado */}
-                  <Text style={styles.itemTitulo}>{titulo.pergunta}</Text>
+    <View style={styles.container}>
+      {resultado && resultado.items && (
+        <View>
+          {resultado.items
+            .filter((item) => item.idPai === null)
+            .sort((a, b) => a.id - b.id)
+            .map((titulo) => (
+              <View key={titulo.id} style={styles.itemContainer}>
+                <Text style={styles.itemTitulo}>{titulo.pergunta}</Text>
 
-                  {resultado.items
-                    .filter((subItem) => subItem.idPai === titulo.id)
-                    .sort((a, b) => a.id - b.id)
-                    .map((subItem) => {
-                      const { pergunta, perguntaParte1, perguntaParte2 } = processaPergunta(subItem.pergunta);
-                      return (
-                        <View key={subItem.id} style={styles.subItemContainer}>
-                          {/* Subtítulo */}
-                          <Text style={styles.subItemTexto}>{perguntaParte1}</Text>
+                {resultado.items
+                  .filter((subItem) => subItem.idPai === titulo.id)
+                  .sort((a, b) => a.id - b.id)
+                  .map((subItem) => (
+                    <View key={subItem.id} style={styles.subItemContainer}>
+                      <Text style={styles.subItemTexto}>{subItem.pergunta}</Text>
 
-                          {/* Instruções */}
-                          {perguntaParte2.length > 0 && (
-                            <View style={styles.instrucoesContainer}>
-                              {perguntaParte2.map((instrucao, index) => (
-                                <Text key={index} style={styles.instrucoesTexto}>
-                                  {instrucao}
-                                </Text>
-                              ))}
-                            </View>
-                          )}
-                        </View>
-                      );
-                    })}
+                      {/* Select (Drop-down) */}
+                      <Text style={styles.label}>Selecione uma opção:</Text>
+                      <Picker
+                        selectedValue={formData[subItem.id]?.selected || ''}
+                        onValueChange={(value) => handleSelectChange(subItem.id, value)}
+                        style={styles.input}
+                      >
+                        <Picker.Item label="N/OK" value="N/OK" />
+                        <Picker.Item label="OK" value="OK" />
+                        <Picker.Item label="N/A" value="N/A" />
+                      </Picker>
 
+                      {/* Text Area */}
+                      <Text style={styles.label}>Comentário:</Text>
+                      <TextInput
+                        style={styles.textArea}
+                        multiline
+                        placeholder="Digite um comentário"
+                        value={formData[subItem.id]?.text || ''}
+                        onChangeText={(value) => handleTextChange(subItem.id, value)}
+                      />
 
+                      {/* Switch */}
+                      <View style={styles.switchContainer}>
+                        <Text style={styles.switchLabel}>Reprovado:</Text>
+                        <Switch
+                          trackColor={{ false: '#ccc', true: colors.primary }} // Cor primária para o switch
+                          thumbColor={formData[subItem.id]?.approved ? colors.secondary : '#f4f3f4'} // Cor secundária no estado "true"
+                          value={formData[subItem.id]?.approved || false}
+                          onValueChange={(value) => handleSwitchChange(subItem.id, value)}
+                        />
+                      </View>
+                    </View>
+                  ))}
+              </View>
+            ))}
+        </View>
+      )}
 
-
-
-                </View>
-              ))}
-          </View>
-        )}
-
-        <Button title="Enviar" onPress={handleSubmit} />
-
-        {submitSuccess && <Text style={styles.success}>Formulário enviado com sucesso!</Text>}
-        {submitError && <Text style={styles.error}>{submitError}</Text>}
-      </View>
-    </ScrollView>
+      <Button title="Enviar" onPress={handleSubmit} color={colors.primary} />
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  scrollContainer: {
-    flexGrow: 1,
-    padding: 20,
-  },
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#f5f5f5',
+    padding: 10,
+    paddingTop: 0,
   },
   itemContainer: {
-    marginBottom: 15,
+    marginBottom: 20,
+    backgroundColor: '#fff',
+    padding: 15,
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   itemTitulo: {
+    
     fontWeight: 'bold',
     fontSize: 20,
-    color: '#333',
+    color: colors.secondary, 
+    marginBottom: 10,
   },
   subItemContainer: {
-    marginLeft: 20,
+    marginLeft: 10,
     marginTop: 10,
   },
   subItemTexto: {
     fontSize: 16,
-    color: '#333',
+    color: colors.secondary, 
     fontWeight: 'bold',
   },
-  instrucoesContainer: {
-    marginTop: 5,
-  },
-  instrucoesTitulo: {
-    fontWeight: 'bold',
-    fontSize: 16,
+  label: {
+    fontSize: 14,
     color: '#333',
     marginBottom: 5,
   },
-  instrucoesTexto: {
-    fontSize: 14,
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 10,
+  },
+  textArea: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 10,
+    borderRadius: 5,
+    height: 80,
+    marginBottom: 10,
+  },
+  switchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  switchLabel: {
+    fontSize: 16,
     color: '#333',
-  },
-  success: {
-    color: 'green',
-    marginTop: 10,
-  },
-  error: {
-    color: 'red',
-    marginTop: 10,
+    marginRight: 10,
   },
 });
+
 
 export default FormularioOrdem;
