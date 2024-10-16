@@ -3,6 +3,8 @@ import { View, Text, Button, TextInput, Switch, StyleSheet, ScrollView } from 'r
 import { Picker } from '@react-native-picker/picker'; // Importe o Picker
 import { fetchQuizData } from '../services/buscarOs';
 import { colors } from '../../assets/theme';
+import { submitQuizResponse } from '../services/quizResponseService'; // Importe a função
+import ImageUploader from './ImageUploader'; // Importe o seu componente ImageUploader
 
 interface QuizItem {
   id: number;
@@ -16,14 +18,15 @@ interface ApiResponse {
 }
 
 interface FormularioOrdemProps {
-  orderServiceId: number; // Nova prop para receber o ID da ordem de serviço
+  orderServiceId: number;
 }
 
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<ApiResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean }>>({});
+  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imageUrl?: string }>>({});
+  const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
 
   useEffect(() => {
     const loadQuizData = async () => {
@@ -61,19 +64,42 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }));
   };
 
-  const handleSubmit = async () => {
-    const respostas = resultado?.items
-      .filter((item) => item.idPai !== null)
-      .map((item) => ({
-        orderServiceId: orderServiceId, // ID fixo para todos os objetos
-        quizId: item.id, // ID da pergunta
-        response: formData[item.id]?.selected || '', // Resposta selecionada
-        reprovacao: formData[item.id]?.approved || false, // Valor booleano da reprovação
-        imagemUrl: 'https://grupoabr.com.br/wp-content/uploads/2020/11/tubos-metalon.jpg', // URL da imagem estática
-        observacao: formData[item.id]?.text || '', // Observação do campo de texto
-      }));
+  const handleImageUpload = (id: number, imageUrl: string) => {
+    setFormData((prevData) => ({
+      ...prevData,
+      [id]: { ...prevData[id], imageUrl },
+    }));
+  };
 
-    console.log('Respostas enviadas:', JSON.stringify(respostas, null, 2));
+  const handleSubmit = async (subItemId: number) => {
+    const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
+  
+    if (itemToSubmit) {
+      const resposta = {
+        orderServiceId: orderServiceId,               // ID da ordem de serviço
+        quizId: itemToSubmit.id,                      // ID do quiz
+        response: formData[itemToSubmit.id]?.selected || 'N/OK', // Resposta do formulário
+        reprovacao: formData[itemToSubmit.id]?.approved || false, // Se foi reprovado
+        //imagemUrl: 'https://grupoabr.com.br/wp-content/uploads/2020/11/tubos-metalon.jpg', // URL para teste não apagar este comentario 
+        imagemUrl: formData[itemToSubmit.id]?.imageUrl || 'sem imagem', // URL da imagem do uploader
+        observacao: formData[itemToSubmit.id]?.text || '', // Observações
+      };
+  
+      try {
+        // Envia os dados para o endpoint via quizResponseService
+        await submitQuizResponse(resposta);
+  
+        console.log('Dados enviados com sucesso:', JSON.stringify(resposta, null, 2));
+  
+        // Adiciona o ID do item enviado no estado de enviados
+        setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+  
+        // Exibir mensagem de sucesso ou algum feedback para o usuário, se necessário
+      } catch (error) {
+        console.error('Erro ao enviar dados:', error);
+        // Exibir uma mensagem de erro para o usuário, se necessário
+      }
+    }
   };
 
   if (loading) return <Text>Carregando dados...</Text>;
@@ -119,24 +145,40 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                         onChangeText={(value) => handleTextChange(subItem.id, value)}
                       />
 
+                      {/* Image Uploader */}
+                      <ImageUploader onUpload={(imageUrl) => handleImageUpload(subItem.id, imageUrl)} />
+
                       {/* Switch */}
                       <View style={styles.switchContainer}>
                         <Text style={styles.switchLabel}>Reprovado:</Text>
                         <Switch
-                          trackColor={{ false: '#ccc', true: colors.primary }} // Cor primária para o switch
-                          thumbColor={formData[subItem.id]?.approved ? colors.secondary : '#f4f3f4'} // Cor secundária no estado "true"
+                          trackColor={{ false: '#ccc', true: colors.primary }}
+                          thumbColor={formData[subItem.id]?.approved ? colors.secondary : '#f4f3f4'}
                           value={formData[subItem.id]?.approved || false}
                           onValueChange={(value) => handleSwitchChange(subItem.id, value)}
                         />
                       </View>
+
+                      {/* Botão de Enviar */}
+                      <Button
+                        title="Enviar"
+                        onPress={() => handleSubmit(subItem.id)}
+                        color={colors.primary}
+                        disabled={submittedItems.includes(subItem.id)} // Desativa o botão se já foi enviado
+                      />
+
+                      {/* Mensagem de sucesso ao enviar */}
+                      {submittedItems.includes(subItem.id) && (
+                        <View style={styles.enviado}>
+                          <Text style={styles.enviadoText}>Item enviado com sucesso!</Text>
+                        </View>
+                      )}
                     </View>
                   ))}
               </View>
             ))}
         </View>
       )}
-
-      <Button title="Enviar" onPress={handleSubmit} color={colors.primary} />
     </View>
   );
 };
@@ -159,7 +201,6 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   itemTitulo: {
-    
     fontWeight: 'bold',
     fontSize: 20,
     color: colors.secondary, 
@@ -204,7 +245,16 @@ const styles = StyleSheet.create({
     color: '#333',
     marginRight: 10,
   },
+  enviado: {
+    backgroundColor: '#d9ffd9', // Fundo verde claro para itens enviados
+    padding: 10,
+    borderRadius: 5,
+    marginTop: 10,
+  },
+  enviadoText: {
+    color: '#4caf50', // Texto verde para sucesso
+    fontWeight: 'bold',
+  },
 });
-
 
 export default FormularioOrdem;
