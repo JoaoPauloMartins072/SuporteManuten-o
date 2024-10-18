@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { View, Button, Image, StyleSheet, Modal, TouchableOpacity, FlatList, Alert, Text } from 'react-native';
+import { 
+  View, 
+  Button, 
+  Image, 
+  StyleSheet, 
+  Modal, 
+  TouchableOpacity, 
+  FlatList, 
+  Alert, 
+  Text 
+} from 'react-native';
 import Camera from './Camera';
 
 interface ImageUploaderProps {
@@ -9,6 +19,7 @@ interface ImageUploaderProps {
 const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [expandedImage, setExpandedImage] = useState<string | null>(null); // Armazena a imagem para expandir
 
   const handlePhotoTaken = (uri: string) => {
     setImageUris((prev) => [...prev, uri]); // Adiciona a nova foto à lista
@@ -30,9 +41,19 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
     );
   };
 
+  const openExpandedImage = (uri: string) => {
+    setExpandedImage(uri); // Define a imagem a ser expandida
+  };
+
+  const closeExpandedImage = () => {
+    setExpandedImage(null); // Fecha o modal da imagem expandida
+  };
+
   const renderImage = ({ item }: { item: string }) => (
     <View style={styles.imageContainer}>
-      <Image source={{ uri: item }} style={styles.image} />
+      <TouchableOpacity onPress={() => openExpandedImage(item)}>
+        <Image source={{ uri: item }} style={styles.image} />
+      </TouchableOpacity>
       <TouchableOpacity onPress={() => deletePhoto(item)} style={styles.deleteButton}>
         <Text style={styles.deleteText}>X</Text>
       </TouchableOpacity>
@@ -52,8 +73,21 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
         horizontal
       />
 
+      {/* Modal da Câmera */}
       <Modal visible={isCameraOpen} animationType="slide">
         <Camera onPhotoTaken={handlePhotoTaken} closeCamera={closeCamera} />
+      </Modal>
+
+      {/* Modal para Imagem Expandida */}
+      <Modal visible={!!expandedImage} transparent={true}>
+        <View style={styles.expandedImageContainer}>
+          <TouchableOpacity onPress={closeExpandedImage} style={styles.closeButton}>
+            <Text style={styles.closeButtonText}>Fechar</Text>
+          </TouchableOpacity>
+          {expandedImage && (
+            <Image source={{ uri: expandedImage }} style={styles.expandedImage} />
+          )}
+        </View>
       </Modal>
     </View>
   );
@@ -89,6 +123,27 @@ const styles = StyleSheet.create({
   },
   deleteText: {
     color: 'white',
+    fontWeight: 'bold',
+  },
+  expandedImageContainer: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  expandedImage: {
+    width: '90%',
+    height: '70%',
+    resizeMode: 'contain',
+  },
+  closeButton: {
+    position: 'absolute',
+    top: 50,
+    right: 20,
+  },
+  closeButtonText: {
+    color: 'white',
+    fontSize: 18,
     fontWeight: 'bold',
   },
 });
