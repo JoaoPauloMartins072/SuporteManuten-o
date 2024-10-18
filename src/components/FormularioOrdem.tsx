@@ -21,12 +21,18 @@ interface FormularioOrdemProps {
   orderServiceId: number;
 }
 
+interface PerguntaImagem {
+  idPergunta: number;
+  imageUrl: string;
+}
+
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<ApiResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imageUrl?: string }>>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
+  const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
 
   useEffect(() => {
     const loadQuizData = async () => {
@@ -65,41 +71,45 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   };
 
   const handleImageUpload = (id: number, imageUrl: string) => {
-    setFormData((prevData) => ({
-      ...prevData,
-      [id]: { ...prevData[id], imageUrl },
-    }));
+    setPerguntaImagens((prevPerguntaImagens) => [...prevPerguntaImagens, { idPergunta: id, imageUrl: imageUrl }]);
+    console.log(perguntaImagens);
   };
 
   const handleSubmit = async (subItemId: number) => {
     const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
-  
-    if (itemToSubmit) {
-      const resposta = {
-        orderServiceId: orderServiceId,               // ID da ordem de serviço
-        quizId: itemToSubmit.id,                      // ID do quiz
-        response: formData[itemToSubmit.id]?.selected || 'N/OK', // Resposta do formulário
-        reprovacao: formData[itemToSubmit.id]?.approved || false, // Se foi reprovado
-        //imagemUrl: 'https://grupoabr.com.br/wp-content/uploads/2020/11/tubos-metalon.jpg', // URL para teste não apagar este comentario 
-        imagemUrl: formData[itemToSubmit.id]?.imageUrl || 'sem imagem', // URL da imagem do uploader
-        observacao: formData[itemToSubmit.id]?.text || '', // Observações
-      };
-  
-      try {
-        // Envia os dados para o endpoint via quizResponseService
-        await submitQuizResponse(resposta);
-  
-        console.log('Dados enviados com sucesso:', JSON.stringify(resposta, null, 2));
-  
-        // Adiciona o ID do item enviado no estado de enviados
-        setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
-  
-        // Exibir mensagem de sucesso ou algum feedback para o usuário, se necessário
-      } catch (error) {
-        console.error('Erro ao enviar dados:', error);
-        // Exibir uma mensagem de erro para o usuário, se necessário
-      }
+    
+    const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
+
+    for(let pergunta in perguntas) {
+      console.log(pergunta);
     }
+    // console.log("itemToSubmit", itemToSubmit)
+    // if (itemToSubmit) {
+    //   const resposta = {
+    //     orderServiceId: orderServiceId,               // ID da ordem de serviço
+    //     quizId: itemToSubmit.id,                      // ID do quiz
+    //     response: formData[itemToSubmit.id]?.selected || 'N/OK', // Resposta do formulário
+    //     reprovacao: formData[itemToSubmit.id]?.approved || false, // Se foi reprovado
+    //     //imagemUrl: 'https://grupoabr.com.br/wp-content/uploads/2020/11/tubos-metalon.jpg', // URL para teste não apagar este comentario 
+    //     imagemUrl: formData[itemToSubmit.id]?.imageUrl || 'sem imagem', // URL da imagem do uploader
+    //     observacao: formData[itemToSubmit.id]?.text || '', // Observações
+    //   };
+  
+    //   try {
+    //     // Envia os dados para o endpoint via quizResponseService
+    //     await submitQuizResponse(resposta);
+  
+    //     console.log('Dados enviados com sucesso:', JSON.stringify(resposta, null, 2));
+  
+    //     // Adiciona o ID do item enviado no estado de enviados
+    //     setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+  
+    //     // Exibir mensagem de sucesso ou algum feedback para o usuário, se necessário
+    //   } catch (error) {
+    //     console.error('Erro ao enviar dados:', error);
+    //     // Exibir uma mensagem de erro para o usuário, se necessário
+    //   }
+    // }
   };
 
   if (loading) return <Text>Carregando dados...</Text>;

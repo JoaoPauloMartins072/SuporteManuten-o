@@ -1,88 +1,94 @@
 import React, { useState } from 'react';
-import { View, Button, Alert, Image, TouchableOpacity, StyleSheet } from 'react-native';
-import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
+import { 
+  View, 
+  Button, 
+  Image, 
+  StyleSheet, 
+  Modal, 
+  TouchableOpacity, 
+  FlatList, 
+  Alert, 
+  Text 
+} from 'react-native';
+import Camera from './Camera';
 
 interface ImageUploaderProps {
-  onUpload: (uri: string) => void; // Adicione esta interface para a prop
+  onUpload: (uri: string) => void;
 }
 
 const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
-  const [imageUri, setImageUri] = useState<string | null>(null); // Para armazenar a URI da imagem
+  const [imageUris, setImageUris] = useState<string[]>([]);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [expandedImage, setExpandedImage] = useState<string | null>(null); // Armazena a imagem para expandir
 
-  // Função para abrir o seletor de imagem
-  const selectImage = () => {
+  const handlePhotoTaken = (uri: string) => {
+    setImageUris((prev) => [...prev, uri]); // Adiciona a nova foto à lista
+    onUpload(uri);
+    setIsCameraOpen(false); // Fecha o modal após capturar a foto
+  };
+
+  const openCamera = () => setIsCameraOpen(true);
+  const closeCamera = () => setIsCameraOpen(false);
+
+  const deletePhoto = (uri: string) => {
     Alert.alert(
-      'Selecione uma opção',
-      'Escolha uma opção para carregar a imagem',
+      'Excluir Foto',
+      'Tem certeza que deseja excluir esta foto?',
       [
-        {
-          text: 'Câmera',
-          onPress: () => openCamera(), // Abre a câmera
-        },
-        {
-          text: 'Galeria',
-          onPress: () => openGallery(), // Abre a galeria
-        },
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-      ],
-      { cancelable: true }
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Excluir', onPress: () => setImageUris((prev) => prev.filter((item) => item !== uri)) },
+      ]
     );
   };
 
-  // Função para abrir a câmera
-  const openCamera = () => {
-    launchCamera(
-      {
-        mediaType: 'photo',
-        quality: 1, // Qualidade da imagem
-      },
-      (response) => {
-        if (response.didCancel) {
-          console.log('Usuário cancelou a câmera');
-        } else if (response.errorCode) {
-          console.error('Erro na câmera: ', response.errorMessage);
-        } else {
-          if (response.assets && response.assets.length > 0) {
-            setImageUri(response.assets[0].uri); // Atualiza o estado com a URI da imagem
-            onUpload(response.assets[0].uri); // Passa a URI para o componente pai
-          }
-        }
-      }
-    );
+  const openExpandedImage = (uri: string) => {
+    setExpandedImage(uri); // Define a imagem a ser expandida
   };
 
-  // Função para abrir a galeria
-  const openGallery = () => {
-    launchImageLibrary(
-      {
-        mediaType: 'photo',
-        quality: 1, // Qualidade da imagem
-      },
-      (response) => {
-        if (response.didCancel) {
-          console.log('Usuário cancelou a galeria');
-        } else if (response.errorCode) {
-          console.error('Erro ao abrir galeria: ', response.errorMessage);
-        } else {
-          if (response.assets && response.assets.length > 0) {
-            setImageUri(response.assets[0].uri); // Atualiza o estado com a URI da imagem
-            onUpload(response.assets[0].uri); // Passa a URI para o componente pai
-          }
-        }
-      }
-    );
+  const closeExpandedImage = () => {
+    setExpandedImage(null); // Fecha o modal da imagem expandida
   };
+
+  const renderImage = ({ item }: { item: string }) => (
+    <View style={styles.imageContainer}>
+      <TouchableOpacity onPress={() => openExpandedImage(item)}>
+        <Image source={{ uri: item }} style={styles.image} />
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => deletePhoto(item)} style={styles.deleteButton}>
+        <Text style={styles.deleteText}>X</Text>
+      </TouchableOpacity>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={selectImage} style={styles.uploadButton}>
-        <Button title="Selecionar Imagem" onPress={selectImage} />
+      <TouchableOpacity onPress={openCamera} style={styles.uploadButton}>
+        <Button title="Tirar Foto" onPress={openCamera} />
       </TouchableOpacity>
 
-      {imageUri && <Image source={{ uri: imageUri }} style={styles.image} />}
+      <FlatList
+        data={imageUris}
+        keyExtractor={(item, index) => index.toString()}
+        renderItem={renderImage}
+        horizontal
+      />
+
+      {/* Modal da Câmera */}
+      <Modal visible={isCameraOpen} animationType="slide">
+        <Camera onPhotoTaken={handlePhotoTaken} closeCamera={closeCamera} />
+      </Modal>
+
+      {/* Modal para Imagem Expandida */}
+      <Modal visible={!!expandedImage} transparent={true}>
+        <View style={styles.expandedImageContainer}>
+          <TouchableOpacity onPress={closeExpandedImage} style={styles.closeButton}>
+            <Text style={styles.closeButtonText}>Fechar</Text>
+          </TouchableOpacity>
+          {expandedImage && (
+            <Image source={{ uri: expandedImage }} style={styles.expandedImage} />
+          )}
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -95,10 +101,50 @@ const styles = StyleSheet.create({
   uploadButton: {
     marginBottom: 10,
   },
+  imageContainer: {
+    position: 'relative',
+    marginRight: 10,
+  },
   image: {
     width: 100,
     height: 100,
-    marginTop: 10,
+    borderRadius: 10,
+  },
+  deleteButton: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    backgroundColor: 'rgba(255, 0, 0, 0.7)',
+    borderRadius: 12,
+    width: 24,
+    height: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteText: {
+    color: 'white',
+    fontWeight: 'bold',
+  },
+  expandedImageContainer: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  expandedImage: {
+    width: '90%',
+    height: '70%',
+    resizeMode: 'contain',
+  },
+  closeButton: {
+    position: 'absolute',
+    top: 50,
+    right: 20,
+  },
+  closeButtonText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
 });
 
