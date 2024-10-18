@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Button, Image, StyleSheet, Modal, TouchableOpacity } from 'react-native';
+import { View, Button, Image, StyleSheet, Modal, TouchableOpacity, FlatList, Alert, Text } from 'react-native';
 import Camera from './Camera';
 
 interface ImageUploaderProps {
@@ -7,17 +7,37 @@ interface ImageUploaderProps {
 }
 
 const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
-  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [imageUris, setImageUris] = useState<string[]>([]);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
 
   const handlePhotoTaken = (uri: string) => {
-    setImageUri(uri);
+    setImageUris((prev) => [...prev, uri]); // Adiciona a nova foto à lista
     onUpload(uri);
-    setIsCameraOpen(false); // Fecha o modal após a captura
+    setIsCameraOpen(false); // Fecha o modal após capturar a foto
   };
 
   const openCamera = () => setIsCameraOpen(true);
   const closeCamera = () => setIsCameraOpen(false);
+
+  const deletePhoto = (uri: string) => {
+    Alert.alert(
+      'Excluir Foto',
+      'Tem certeza que deseja excluir esta foto?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Excluir', onPress: () => setImageUris((prev) => prev.filter((item) => item !== uri)) },
+      ]
+    );
+  };
+
+  const renderImage = ({ item }: { item: string }) => (
+    <View style={styles.imageContainer}>
+      <Image source={{ uri: item }} style={styles.image} />
+      <TouchableOpacity onPress={() => deletePhoto(item)} style={styles.deleteButton}>
+        <Text style={styles.deleteText}>X</Text>
+      </TouchableOpacity>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -25,7 +45,12 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
         <Button title="Tirar Foto" onPress={openCamera} />
       </TouchableOpacity>
 
-      {imageUri && <Image source={{ uri: imageUri }} style={styles.image} />}
+      <FlatList
+        data={imageUris}
+        keyExtractor={(item, index) => index.toString()}
+        renderItem={renderImage}
+        horizontal
+      />
 
       <Modal visible={isCameraOpen} animationType="slide">
         <Camera onPhotoTaken={handlePhotoTaken} closeCamera={closeCamera} />
@@ -42,10 +67,29 @@ const styles = StyleSheet.create({
   uploadButton: {
     marginBottom: 10,
   },
+  imageContainer: {
+    position: 'relative',
+    marginRight: 10,
+  },
   image: {
     width: 100,
     height: 100,
-    marginTop: 10,
+    borderRadius: 10,
+  },
+  deleteButton: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    backgroundColor: 'rgba(255, 0, 0, 0.7)',
+    borderRadius: 12,
+    width: 24,
+    height: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteText: {
+    color: 'white',
+    fontWeight: 'bold',
   },
 });
 
