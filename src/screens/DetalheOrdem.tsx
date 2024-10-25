@@ -3,9 +3,9 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { fetchOrderDetails } from '../services/buscarOs';
 import FormularioOrdem from '../components/FormularioOrdem';
-import Comissionamento from '../components/Comissionamento'; // Importa o componente Comissionamento
-import { ScrollView } from 'react-native-gesture-handler';
+import Comissionamento from '../components/Comissionamento';
 import CustomScrollView from '../components/CustomScrollView';
+import Procedimento from '../components/Procedimento';
 
 interface OrdemDeServico {
   id: number;
@@ -45,10 +45,9 @@ const DetalheOrdem: React.FC = () => {
     loadOrderDetails();
   }, [ordemId]);
 
-  // Define o título da tela dinamicamente
   React.useLayoutEffect(() => {
     if (ordem) {
-      navigation.setOptions({ title: `Ordem de Serviço Numero: ${ordem.id}` });
+      navigation.setOptions({ title: `Ordem de Serviço Número: ${ordem.id}` });
     }
   }, [navigation, ordem]);
 
@@ -69,11 +68,9 @@ const DetalheOrdem: React.FC = () => {
             <Text style={styles.text}>Cidade: {ordem.cidade}, {ordem.uf}</Text>
           </View>
 
-          {/* Formulário da Ordem */}
           <FormularioOrdem orderServiceId={ordem.id} />
-
-          {/* Renderização do componente Comissionamento */}
-          <Comissionamento />
+          <Comissionamento orderServiceId={ordem.id} />
+          <Procedimento orderServiceId={ordem.id} />
         </>
       ) : (
         <Text>Ordem não encontrada.</Text>
@@ -83,11 +80,6 @@ const DetalheOrdem: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1, 
-    backgroundColor: '#D7711E', 
-    padding: 10,
-  },
   card: {
     backgroundColor: '#3f4a8e',
     padding: 20,

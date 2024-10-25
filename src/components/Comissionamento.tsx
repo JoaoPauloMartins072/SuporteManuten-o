@@ -3,16 +3,22 @@ import { View, Button, Text, TextInput, StyleSheet, TouchableOpacity } from 'rea
 import { Picker } from '@react-native-picker/picker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { colors } from '../../assets/theme';
-import { fetchQuizImages } from '../services/buscarOs';
+import { enviarRespostasComissionamento, fetchQuizImages } from '../services/buscarOs';
 import ImageUploader from './ImageUploader';
 
-const Comissionamento = () => {
+interface ComissionamentoProps {
+  orderServiceId: number;
+}
+
+const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => {
   const [quizItems, setQuizItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedDocumentacao, setSelectedDocumentacao] = useState({});
   const [selectedSNet, setSelectedSNet] = useState({});
   const [formData, setFormData] = useState({});
   const [saveStatus, setSaveStatus] = useState({});
+
+
 
   useEffect(() => {
     const loadQuizData = async () => {
@@ -34,21 +40,26 @@ const Comissionamento = () => {
     loadQuizData();
   }, []);
 
-  const handleSectionSubmit = (parentId) => {
-    const respostas = quizItems
-      .filter(item => item.idPai === parentId)
-      .map((item) => ({
-        id: item.id,
-        pergunta: item.pergunta,
-        comentario: formData[item.id]?.comentario || '',
-        documentacao: selectedDocumentacao[item.id] || '',
-        sNet: selectedSNet[item.id] || '',
-      }));
+  const handleSectionSubmit = () => {
+    const respostas = quizItems.map((item) => ({
+      id: item.id,
+      pergunta: item.pergunta,
+      comentario: formData[item.id]?.comentario || '',
+      documentacao: selectedDocumentacao[item.id] !== undefined ? selectedDocumentacao[item.id] : false,
+      sNet: selectedSNet[item.id] !== undefined ? selectedSNet[item.id] : false,
+      orderServiceId,
+    }));
 
-    console.log(`Respostas enviadas para a seção ${parentId}:`, respostas);
+    enviarRespostasComissionamento(orderServiceId, respostas)
+      .then(() => {
+        console.log('Respostas enviadas com sucesso');
+      })
+      .catch((error) => {
+        console.error('Erro ao enviar respostas:', error);
+      });
   };
 
-  const handleSave = (parentId) => {
+  const handleSave = (parentId: number) => {
     const savedData = {
       ...formData,
       ...quizItems
@@ -70,15 +81,15 @@ const Comissionamento = () => {
     }, 2000);
   };
 
-  const handleImageUpload = () => {
-    // Implementar lógica de upload de imagem
+  const handleImageUpload = (image: any) => {
+    console.log('Imagem enviada:', image);
   };
 
   if (loading) {
     return <Text>Carregando...</Text>;
   }
 
-  const renderItems = (parentId) => {
+  const renderItems = (parentId: number) => {
     const parentItems = quizItems.filter(item => item.idPai === parentId);
     if (parentItems.length === 0) return null;
 
@@ -102,7 +113,6 @@ const Comissionamento = () => {
   return (
     <View style={styles.container}>
       <View style={styles.itemContainer}>
-
         <View style={styles.titleContainer}>
           <Text style={styles.title}>{quizItems.find(item => item.id === 1)?.pergunta}</Text>
           <TouchableOpacity onPress={() => handleSave(1)}>
@@ -113,25 +123,22 @@ const Comissionamento = () => {
           <View key={item.id} style={styles.item}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
             <Picker
-              selectedValue={selectedDocumentacao[item.id]}
+              selectedValue={selectedDocumentacao[item.id] || 'N/OK'} // Valor inicial a ser exibido
               onValueChange={(itemValue) => setSelectedDocumentacao((prevState) => ({
                 ...prevState,
-                [item.id]: itemValue,
+                [item.id]: itemValue // Atualizando o estado com o valor selecionado
               }))}
               style={styles.input}
             >
               <Picker.Item label="N/OK" value="N/OK" />
               <Picker.Item label="OK" value="OK" />
-              <Picker.Item label="N/A" value="N/A" />
             </Picker>
+
           </View>
         ))}
-        <View style={styles.submitButtonContainer}>
-          <Button title="Enviar Documentação" onPress={() => handleSectionSubmit(1)} color={colors.primary} />
-        </View>
       </View>
-      <View style={styles.itemContainer}>
 
+      <View style={styles.itemContainer}>
         <View style={styles.titleContainer}>
           <Text style={styles.title}>{quizItems.find(item => item.id === 6)?.pergunta}</Text>
           <TouchableOpacity onPress={() => handleSave(6)}>
@@ -142,27 +149,28 @@ const Comissionamento = () => {
           <View key={item.id} style={styles.item}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
             <Picker
-              selectedValue={selectedSNet[item.id]}
-              onValueChange={(itemValue) => setSelectedSNet((prevState) => ({
+              selectedValue={selectedDocumentacao[item.id] || 'N/OK'} // Valor inicial a ser exibido
+              onValueChange={(itemValue) => setSelectedDocumentacao((prevState) => ({
                 ...prevState,
-                [item.id]: itemValue,
+                [item.id]: itemValue // Atualizando o estado com o valor selecionado
               }))}
               style={styles.input}
             >
               <Picker.Item label="N/OK" value="N/OK" />
               <Picker.Item label="OK" value="OK" />
-              <Picker.Item label="N/A" value="N/A" />
             </Picker>
+
           </View>
         ))}
         <View style={styles.submitButtonContainer}>
-          <Button title="Enviar S-NET" onPress={() => handleSectionSubmit(6)} color={colors.primary} />
+          <Button title="Enviar Respostas" onPress={handleSectionSubmit} color={colors.primary} />
         </View>
       </View>
 
+          {/* Este componente foi retirado e passado para o Procedimento.tsx */}
 
-      <View style={styles.itemContainer}>
-      {quizItems.filter(item => item.idPai === null && item.id !== 1 && item.id !== 6).map((parent) => (
+      {/* <View style={styles.itemContainer}>
+        {quizItems.filter(item => item.idPai === null && item.id !== 1 && item.id !== 6).map((parent) => (
           <View key={parent.id} style={styles.parentContainer}>
             <View style={styles.titleContainer}>
               <Text style={styles.title}>{parent.pergunta}</Text>
@@ -175,10 +183,10 @@ const Comissionamento = () => {
               <Button title={`Enviar ${parent.pergunta}`} onPress={() => handleSectionSubmit(parent.id)} color={colors.primary} />
             </View>
           </View>
-      ))}
-      </View>
+        ))}
+      </View> */}
+      
     </View>
-
   );
 };
 
@@ -220,15 +228,14 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   submitButtonContainer: {
-    alignItems: 'center',
-    marginTop: 20,
+    marginTop: 10,
   },
   parentContainer: {
-    marginBottom: 20,
+    marginBottom: 15,
   },
   item: {
     marginBottom: 15,
-  }
+  },
 });
 
 export default Comissionamento;

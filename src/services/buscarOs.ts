@@ -97,3 +97,26 @@ export const submitFormData = async (ordemId: number): Promise<void> => {
   // await api.post<OrdemDeServico>(`/quiz/${ordemId}`); // Ajuste o endpoint conforme necessário
   console.log()
 };
+
+export const enviarRespostasComissionamento = async (ordemServicoId: number, respostas: any[]): Promise<void> => {
+  try {
+    const dadosFormatados = {
+      ordemServicoId,
+      ordemAssinada: respostas.some((resp) => resp.pergunta === 'Ordem de Serviço Assinada' && resp.documentacao === 'OK'),
+      instalacaoReportPadrao: respostas.some((resp) => resp.pergunta === 'Installation Report padrão (.pdf e .xlsx)' && resp.documentacao === 'OK'),
+      checkListPreenchido: respostas.some((resp) => resp.pergunta === 'Checklist padrão preenchido corretamente' && resp.documentacao === 'OK'),
+      documentoFoto: respostas.some((resp) => resp.pergunta === 'Documento Fotos' && resp.documentacao === 'OK'),
+      testeRun: respostas.some((resp) => resp.pergunta === 'Teste de Run' && resp.sNet === 'OK'),
+      testeFuncionamento: respostas.some((resp) => resp.pergunta === 'Teste de Funcionamento' && resp.sNet === 'OK')
+    };
+
+    console.log('Dados formatados para envio:', dadosFormatados); // Aqui deveria imprimir os valores corretos
+    
+    const response = await api.post('/orderServiceResponse/create', dadosFormatados);
+    console.log('Respostas enviadas com sucesso:', response.data);
+  } catch (error) {
+    console.error('Erro ao enviar respostas:', error);
+    throw error;
+  }
+};
+
