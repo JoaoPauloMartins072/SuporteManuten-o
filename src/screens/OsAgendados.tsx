@@ -42,7 +42,7 @@ const OsAgendados: React.FC = () => {
     const loadUsers = async () => {
       try {
         const response: ApiResponse = await fetchUsers();
-        console.log(response); // Adicione este log para verificar a estrutura da resposta
+        //console.log(response); // Adicione este log para verificar a estrutura da resposta
         const { items } = response;
         setOrdensDeServico(items);
       } catch (err) {

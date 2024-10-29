@@ -49,7 +49,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       sNet: selectedSNet[item.id] !== undefined ? selectedSNet[item.id] : false,
       orderServiceId,
     }));
-
+    console.log(respostas)
     enviarRespostasComissionamento(orderServiceId, respostas)
       .then(() => {
         console.log('Respostas enviadas com sucesso');
@@ -112,6 +112,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
 
   return (
     <View style={styles.container}>
+      {/* Picker para Documentações */}
       <View style={styles.itemContainer}>
         <View style={styles.titleContainer}>
           <Text style={styles.title}>{quizItems.find(item => item.id === 1)?.pergunta}</Text>
@@ -123,21 +124,21 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           <View key={item.id} style={styles.item}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
             <Picker
-              selectedValue={selectedDocumentacao[item.id] || 'N/OK'} // Valor inicial a ser exibido
+              selectedValue={selectedDocumentacao[item.id] || 'N/OK'}
               onValueChange={(itemValue) => setSelectedDocumentacao((prevState) => ({
                 ...prevState,
-                [item.id]: itemValue // Atualizando o estado com o valor selecionado
+                [item.id]: itemValue
               }))}
               style={styles.input}
             >
               <Picker.Item label="N/OK" value="N/OK" />
               <Picker.Item label="OK" value="OK" />
             </Picker>
-
           </View>
         ))}
       </View>
-
+  
+      {/* Picker para S-Net */}
       <View style={styles.itemContainer}>
         <View style={styles.titleContainer}>
           <Text style={styles.title}>{quizItems.find(item => item.id === 6)?.pergunta}</Text>
@@ -149,45 +150,25 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           <View key={item.id} style={styles.item}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
             <Picker
-              selectedValue={selectedDocumentacao[item.id] || 'N/OK'} // Valor inicial a ser exibido
-              onValueChange={(itemValue) => setSelectedDocumentacao((prevState) => ({
+              selectedValue={selectedSNet[item.id] || 'N/OK'}
+              onValueChange={(itemValue) => setSelectedSNet((prevState) => ({
                 ...prevState,
-                [item.id]: itemValue // Atualizando o estado com o valor selecionado
+                [item.id]: itemValue
               }))}
               style={styles.input}
             >
               <Picker.Item label="N/OK" value="N/OK" />
               <Picker.Item label="OK" value="OK" />
             </Picker>
-
           </View>
         ))}
         <View style={styles.submitButtonContainer}>
           <Button title="Enviar Respostas" onPress={handleSectionSubmit} color={colors.primary} />
         </View>
       </View>
-
-          {/* Este componente foi retirado e passado para o Procedimento.tsx */}
-
-      {/* <View style={styles.itemContainer}>
-        {quizItems.filter(item => item.idPai === null && item.id !== 1 && item.id !== 6).map((parent) => (
-          <View key={parent.id} style={styles.parentContainer}>
-            <View style={styles.titleContainer}>
-              <Text style={styles.title}>{parent.pergunta}</Text>
-              <TouchableOpacity onPress={() => handleSave(parent.id)}>
-                <Icon name="save" size={20} color={saveStatus[parent.id] ? colors.success : colors.secondary} />
-              </TouchableOpacity>
-            </View>
-            {renderItems(parent.id)}
-            <View style={styles.submitButtonContainer}>
-              <Button title={`Enviar ${parent.pergunta}`} onPress={() => handleSectionSubmit(parent.id)} color={colors.primary} />
-            </View>
-          </View>
-        ))}
-      </View> */}
-      
     </View>
   );
+  
 };
 
 const styles = StyleSheet.create({

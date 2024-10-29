@@ -58,7 +58,7 @@ export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
   try {
     // Requisição GET para a rota especificada
     const response = await api.get<QuizImagesResponse>(
-      `https://localhost:7210/api/quizImages/all?PageNumber=1&PageSize=40`
+      `https://localhost:7210/api/quizReports/all?PageNumber=1&PageSize=40`
     );
     return response.data; // Retorna os dados da resposta da API
   } catch (error) {
@@ -102,21 +102,52 @@ export const enviarRespostasComissionamento = async (ordemServicoId: number, res
   try {
     const dadosFormatados = {
       ordemServicoId,
-      ordemAssinada: respostas.some((resp) => resp.pergunta === 'Ordem de Serviço Assinada' && resp.documentacao === 'OK'),
-      instalacaoReportPadrao: respostas.some((resp) => resp.pergunta === 'Installation Report padrão (.pdf e .xlsx)' && resp.documentacao === 'OK'),
-      checkListPreenchido: respostas.some((resp) => resp.pergunta === 'Checklist padrão preenchido corretamente' && resp.documentacao === 'OK'),
-      documentoFoto: respostas.some((resp) => resp.pergunta === 'Documento Fotos' && resp.documentacao === 'OK'),
-      testeRun: respostas.some((resp) => resp.pergunta === 'Teste de Run' && resp.sNet === 'OK'),
-      testeFuncionamento: respostas.some((resp) => resp.pergunta === 'Teste de Funcionamento' && resp.sNet === 'OK')
+      ordemAssinada: respostas.some((resp) => resp.id === 3 && resp.documentacao === 'OK'),
+      checkListPreenchido: respostas.some((resp) => resp.id === 4 && resp.documentacao === 'OK'),
+      documentoFoto: respostas.some((resp) => resp.id === 5 && resp.documentacao === 'OK'),
+      testeRun: respostas.some((resp) => resp.id === 7 && resp.sNet === 'OK'),
+      // continue para outras perguntas necessárias
     };
 
-    console.log('Dados formatados para envio:', dadosFormatados); // Aqui deveria imprimir os valores corretos
+    console.log('Dados formatados para envio:', dadosFormatados);
     
     const response = await api.post('/orderServiceResponse/create', dadosFormatados);
     console.log('Respostas enviadas com sucesso:', response.data);
   } catch (error) {
     console.error('Erro ao enviar respostas:', error);
     throw error;
+  }
+};
+
+export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any[]): Promise<void> => {
+  try {
+      const formData = new FormData();
+
+      // Adiciona o OrderServiceId uma única vez
+      formData.append("OrderServiceId", orderServiceId.toString());
+
+      // Itera sobre as respostas e adiciona cada uma ao FormData
+      respostas.forEach((resposta) => {
+          // Adiciona QuizReportId
+          formData.append("QuizReportId", resposta.QuizReportId.toString());
+
+          // Adiciona observação, ou uma string vazia
+          formData.append("observacao", resposta.observacao || '');
+
+          // Adiciona a imagem se existir ou null
+          formData.append("quizImage", resposta.quizImage || null);
+      });
+
+      const response = await api.post('/quizReportResponses/create', formData, {
+          headers: {
+              'Content-Type': 'multipart/form-data'
+          }
+      });
+
+      console.log('Respostas enviadas com sucesso:', response.data);
+  } catch (error) {
+      console.error('Erro ao enviar respostas:', error);
+      throw error;
   }
 };
 

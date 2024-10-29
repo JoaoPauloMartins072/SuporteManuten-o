@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Button, TouchableOpacity, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { colors } from '../../assets/theme';
-import { enviarRespostasComissionamento, fetchQuizImages } from '../services/buscarOs';
+import { enviarRespostasQuiz, fetchQuizImages } from '../services/buscarOs';
 import ImageUploader from './ImageUploader';
 import { TextInput } from 'react-native-gesture-handler';
 
@@ -36,16 +36,22 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         loadQuizData();
     }, []);
 
-    const handleSectionSubmit = () => {
-        const respostas = quizItems.map((item) => ({
-            id: item.id,
-            pergunta: item.pergunta,
-            comentario: formData[item.id]?.comentario || '',
-
-            orderServiceId,
-        }));
-
-        enviarRespostasComissionamento(orderServiceId, respostas)
+    const handleSectionSubmit = (parentId: number) => { // Recebe parentId
+        // Coleta apenas as respostas da pergunta correspondente
+        const respostas = quizItems
+            .filter(item => item.idPai === parentId) // Filtra por parentId
+            .map((item) => ({
+                orderServiceId: orderServiceId, // Adiciona o OrderServiceId
+                QuizReportId: item.id, // Adiciona QuizReportId
+                observacao: formData[item.id]?.comentario || null, // Adiciona observação ou null
+                quizImage: formData[item.id]?.imagem || null, // Adiciona a imagem ou null
+            }));
+    
+        // Console log das respostas que serão enviadas
+        console.log('Respostas a serem enviadas:', respostas);
+    
+        // Envia apenas as respostas filtradas para a API
+        enviarRespostasQuiz(orderServiceId, respostas)
             .then(() => {
                 console.log('Respostas enviadas com sucesso');
             })
@@ -53,8 +59,12 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 console.error('Erro ao enviar respostas:', error);
             });
     };
+    
+    
+    
 
     const handleSave = (parentId: number) => {
+        
         const savedData = {
             ...formData,
             ...quizItems
@@ -76,8 +86,14 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         }, 2000);
     };
 
-    const handleImageUpload = (image: any) => {
-        console.log('Imagem enviada:', image);
+    const handleImageUpload = (itemId: number, image: any) => {
+        setFormData((prevState) => ({
+            ...prevState,
+            [itemId]: {
+                ...prevState[itemId],
+                imagem: image,
+            }
+        }));
     };
 
     const renderItems = (parentId: number) => {
@@ -92,11 +108,11 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                     placeholder="Digite a justificativa por não haver foto"
                     onChangeText={(text) => setFormData((prevState) => ({
                         ...prevState,
-                        [item.id]: { comentario: text },
+                        [item.id]: { ...prevState[item.id], comentario: text },
                     }))}
                     value={formData[item.id]?.comentario}
                 />
-                <ImageUploader onUpload={handleImageUpload} />
+                <ImageUploader onUpload={(image) => handleImageUpload(item.id, image)} />
             </View>
         ));
     };

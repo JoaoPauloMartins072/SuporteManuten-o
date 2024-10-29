@@ -34,7 +34,7 @@ const DetalheOrdem: React.FC = () => {
     const loadOrderDetails = async () => {
       try {
         const ordemData = await fetchOrderDetails(ordemId);
-        console.log('Ordem recebida:', ordemData);
+        //console.log('Ordem recebida:', ordemData);
         setOrdem(ordemData);
       } catch (err) {
         setError('Erro ao carregar detalhes da ordem');
