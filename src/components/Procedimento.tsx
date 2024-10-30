@@ -62,7 +62,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     
     
     
-
     const handleSave = (parentId: number) => {
         
         const savedData = {

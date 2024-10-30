@@ -121,33 +121,35 @@ export const enviarRespostasComissionamento = async (ordemServicoId: number, res
 
 export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any[]): Promise<void> => {
   try {
-      const formData = new FormData();
-
-      // Adiciona o OrderServiceId uma única vez
-      formData.append("OrderServiceId", orderServiceId.toString());
-
-      // Itera sobre as respostas e adiciona cada uma ao FormData
-      respostas.forEach((resposta) => {
-          // Adiciona QuizReportId
+      for (const resposta of respostas) {
+          const formData = new FormData();
+          formData.append("OrderServiceId", orderServiceId.toString());
           formData.append("QuizReportId", resposta.QuizReportId.toString());
-
-          // Adiciona observação, ou uma string vazia
           formData.append("observacao", resposta.observacao || '');
 
-          // Adiciona a imagem se existir ou null
-          formData.append("quizImage", resposta.quizImage || null);
-      });
-
-      const response = await api.post('/quizReportResponses/create', formData, {
-          headers: {
-              'Content-Type': 'multipart/form-data'
+          // Verifica se quizImage é um array antes de usar forEach
+          if (Array.isArray(resposta.quizImage)) {
+              resposta.quizImage.forEach((image: File, index: number) => {
+                  formData.append(`quizImage[${index}]`, image);
+              });
+          } else if (resposta.quizImage) {
+              // Se for apenas um único arquivo, adiciona diretamente
+              formData.append("quizImage", resposta.quizImage);
+          } else {
+              // Adiciona quizImage vazio se não houver imagem
+              formData.append("quizImage", "");
           }
-      });
 
-      console.log('Respostas enviadas com sucesso:', response.data);
+          const response = await api.post('/quizReportResponses/create', formData, {
+              headers: {
+                  'Content-Type': 'multipart/form-data'
+              }
+          });
+
+          console.log('Resposta para QuizReportId', resposta.QuizReportId, ':', response.data);
+      }
   } catch (error) {
       console.error('Erro ao enviar respostas:', error);
       throw error;
   }
 };
-
