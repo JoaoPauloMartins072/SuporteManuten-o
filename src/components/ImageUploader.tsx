@@ -13,18 +13,23 @@ import {
 import Camera from './Camera';
 
 interface ImageUploaderProps {
-  onUpload: (uri: string) => void;
+  onUpload: (image: File | Blob) => void;
 }
 
 const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
-  const [expandedImage, setExpandedImage] = useState<string | null>(null); // Armazena a imagem para expandir
+  const [expandedImage, setExpandedImage] = useState<string | null>(null);
 
-  const handlePhotoTaken = (uri: string) => {
-    setImageUris((prev) => [...prev, uri]); // Adiciona a nova foto à lista
-    onUpload(uri);
-    setIsCameraOpen(false); // Fecha o modal após capturar a foto
+  const handlePhotoTaken = async (uri: string) => {
+    setImageUris((prev) => [...prev, uri]);
+
+    // Converte o URI para Blob e chama onUpload
+    const response = await fetch(uri);
+    const blob = await response.blob();
+    onUpload(blob); // Passa o Blob ou File para a função onUpload
+
+    setIsCameraOpen(false);
   };
 
   const openCamera = () => setIsCameraOpen(true);
@@ -42,11 +47,11 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
   };
 
   const openExpandedImage = (uri: string) => {
-    setExpandedImage(uri); // Define a imagem a ser expandida
+    setExpandedImage(uri);
   };
 
   const closeExpandedImage = () => {
-    setExpandedImage(null); // Fecha o modal da imagem expandida
+    setExpandedImage(null);
   };
 
   const renderImage = ({ item }: { item: string }) => (

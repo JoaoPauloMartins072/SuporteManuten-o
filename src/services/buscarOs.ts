@@ -125,21 +125,15 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
           const formData = new FormData();
           formData.append("OrderServiceId", orderServiceId.toString());
           formData.append("QuizReportId", resposta.QuizReportId.toString());
-          formData.append("observacao", resposta.observacao || '');
+          formData.append("Observacao", resposta.observacao || '');
 
-          // Verifica se quizImage é um array antes de usar forEach
-          if (Array.isArray(resposta.quizImage)) {
-              resposta.quizImage.forEach((image: File, index: number) => {
-                  formData.append(`quizImage[${index}]`, image);
-              });
-          } else if (resposta.quizImage) {
-              // Se for apenas um único arquivo, adiciona diretamente
-              formData.append("quizImage", resposta.quizImage);
-          } else {
-              // Adiciona quizImage vazio se não houver imagem
-              formData.append("quizImage", "");
+          // Adiciona a imagem ao FormData
+          if (resposta.Arquivos) {
+              // Assume que Arquivos é um objeto File ou Blob
+              formData.append("Arquivos", resposta.Arquivos, "image.jpg");
           }
 
+          // Envio via multipart/form-data
           const response = await api.post('/quizReportResponses/create', formData, {
               headers: {
                   'Content-Type': 'multipart/form-data'
@@ -153,3 +147,5 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
       throw error;
   }
 };
+
+

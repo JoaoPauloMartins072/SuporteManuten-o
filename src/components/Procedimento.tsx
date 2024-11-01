@@ -36,21 +36,18 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         loadQuizData();
     }, []);
 
-    const handleSectionSubmit = (parentId: number) => { // Recebe parentId
-        // Coleta apenas as respostas da pergunta correspondente
+    const handleSectionSubmit = (parentId: number) => { 
         const respostas = quizItems
             .filter(item => item.idPai === parentId) // Filtra por parentId
             .map((item) => ({
-                orderServiceId: orderServiceId, // Adiciona o OrderServiceId
-                QuizReportId: item.id, // Adiciona QuizReportId
-                observacao: formData[item.id]?.comentario || null, // Adiciona observação ou null
-                quizImage: formData[item.id]?.imagem || null, // Adiciona a imagem ou null
+                orderServiceId: orderServiceId,
+                QuizReportId: item.id,
+                observacao: formData[item.id]?.comentario || null,
+                Arquivos: formData[item.id]?.imagem || null, // Adiciona a imagem ou null
             }));
     
-        // Console log das respostas que serão enviadas
         console.log('Respostas a serem enviadas:', respostas);
-    
-        // Envia apenas as respostas filtradas para a API
+        
         enviarRespostasQuiz(orderServiceId, respostas)
             .then(() => {
                 console.log('Respostas enviadas com sucesso');
@@ -85,15 +82,16 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         }, 2000);
     };
 
-    const handleImageUpload = (itemId: number, image: any) => {
+    const handleImageUpload = (itemId: number, imageFile: File | Blob) => {
         setFormData((prevState) => ({
             ...prevState,
             [itemId]: {
                 ...prevState[itemId],
-                imagem: image,
+                imagem: imageFile, // Armazena a imagem como File ou Blob
             }
         }));
     };
+    
 
     const renderItems = (parentId: number) => {
         const parentItems = quizItems.filter(item => item.idPai === parentId);
