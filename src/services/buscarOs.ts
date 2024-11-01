@@ -127,11 +127,10 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
           formData.append("QuizReportId", resposta.QuizReportId.toString());
           formData.append("Observacao", resposta.observacao || '');
 
-          // Adiciona a imagem ao FormData
-          if (resposta.Arquivos) {
-              // Assume que Arquivos é um objeto File ou Blob
-              formData.append("Arquivos", resposta.Arquivos, "image.jpg");
-          }
+          // Adiciona cada imagem ao FormData, iterando sobre o array Arquivos
+          (resposta.Arquivos || []).forEach((arquivo: File | Blob, index: number) => {
+              formData.append(`Arquivos[${index}]`, arquivo, `image${index}.jpg`);
+          });
 
           // Envio via multipart/form-data
           const response = await api.post('/quizReportResponses/create', formData, {
@@ -147,5 +146,6 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
       throw error;
   }
 };
+
 
 

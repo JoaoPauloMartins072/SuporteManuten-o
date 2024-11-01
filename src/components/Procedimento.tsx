@@ -35,22 +35,21 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
         loadQuizData();
     }, []);
-
-    const handleSectionSubmit = (parentId: number) => { // Recebe parentId
-        // Coleta apenas as respostas da pergunta correspondente
+    
+    const handleSectionSubmit = (parentId: number) => {
         const respostas = quizItems
-            .filter(item => item.idPai === parentId) // Filtra por parentId
+            .filter(item => item.idPai === parentId)
             .map((item) => ({
-                orderServiceId: orderServiceId, // Adiciona o OrderServiceId
-                QuizReportId: item.id, // Adiciona QuizReportId
-                observacao: formData[item.id]?.comentario || null, // Adiciona observação ou null
-                Arquivos: formData[item.id]?.imagem || null, // Adiciona a imagem ou null
+                orderServiceId: orderServiceId,
+                QuizReportId: item.id,
+                observacao: formData[item.id]?.comentario || null,
+                Arquivos: formData[item.id]?.imagem ? 
+                          (Array.isArray(formData[item.id].imagem) ? formData[item.id].imagem : [formData[item.id].imagem]) 
+                          : [], // Garante que Arquivos é um array ou vazio
             }));
     
-        // Console log das respostas que serão enviadas
         console.log('Respostas a serem enviadas:', respostas);
     
-        // Envia apenas as respostas filtradas para a API
         enviarRespostasQuiz(orderServiceId, respostas)
             .then(() => {
                 console.log('Respostas enviadas com sucesso');
@@ -59,9 +58,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 console.error('Erro ao enviar respostas:', error);
             });
     };
-    
-    
-    
+        
     const handleSave = (parentId: number) => {
         
         const savedData = {
@@ -90,10 +87,11 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             ...prevState,
             [itemId]: {
                 ...prevState[itemId],
-                imagem: imageFile, // Armazena a imagem como File ou Blob
+                imagem: [...(prevState[itemId]?.imagem || []), imageFile], // Adiciona a nova imagem ao array existente
             }
         }));
     };
+    
     
 
     const renderItems = (parentId: number) => {
