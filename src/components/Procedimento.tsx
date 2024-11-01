@@ -36,18 +36,21 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         loadQuizData();
     }, []);
 
-    const handleSectionSubmit = (parentId: number) => { 
+    const handleSectionSubmit = (parentId: number) => { // Recebe parentId
+        // Coleta apenas as respostas da pergunta correspondente
         const respostas = quizItems
             .filter(item => item.idPai === parentId) // Filtra por parentId
             .map((item) => ({
-                orderServiceId: orderServiceId,
-                QuizReportId: item.id,
-                observacao: formData[item.id]?.comentario || null,
+                orderServiceId: orderServiceId, // Adiciona o OrderServiceId
+                QuizReportId: item.id, // Adiciona QuizReportId
+                observacao: formData[item.id]?.comentario || null, // Adiciona observação ou null
                 Arquivos: formData[item.id]?.imagem || null, // Adiciona a imagem ou null
             }));
     
+        // Console log das respostas que serão enviadas
         console.log('Respostas a serem enviadas:', respostas);
-        
+    
+        // Envia apenas as respostas filtradas para a API
         enviarRespostasQuiz(orderServiceId, respostas)
             .then(() => {
                 console.log('Respostas enviadas com sucesso');
