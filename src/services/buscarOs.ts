@@ -52,7 +52,6 @@ interface QuizImagesResponse {
   resultado: string;  // Campo genérico de resultado, se aplicável
 }
 
-
 // Função para buscar dados dos usuários
 export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
   try {

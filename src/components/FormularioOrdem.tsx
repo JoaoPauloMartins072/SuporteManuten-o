@@ -23,14 +23,15 @@ interface FormularioOrdemProps {
 
 interface PerguntaImagem {
   idPergunta: number;
-  imageUrl: string;
+  imagem: File | Blob;
+  
 }
 
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<ApiResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imageUrl?: string }>>({});
+  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob }>>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
 
@@ -70,47 +71,50 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }));
   };
 
-  const handleImageUpload = (id: number, imageUrl: string) => {
-    setPerguntaImagens((prevPerguntaImagens) => [...prevPerguntaImagens, { idPergunta: id, imageUrl: imageUrl }]);
-    console.log(perguntaImagens);
-  };
+  const handleImageUpload = (id: number, imageFile: File | Blob) => {
+    console.log(`Imagem recebida para ID ${id}:`, imageFile);
+    setPerguntaImagens((prevPerguntaImagens) => [
+        ...prevPerguntaImagens, 
+        { idPergunta: id, imagem: imageFile }
+    ]);
+};
 
-  const handleSubmit = async (subItemId: number) => {
-    const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
+
+ 
+const handleSubmit = async (subItemId: number) => {
+  const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
+  
+  // Filtrar as perguntas para obter imagens associadas ao subItemId
+  const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
+
+  if (itemToSubmit) {
+    const resposta = {
+      orderServiceId: orderServiceId,
+      quizId: itemToSubmit.id,
+      response: formData[itemToSubmit.id]?.selected || 'N/OK',
+      reprovacao: formData[itemToSubmit.id]?.approved || false,
+      Arquivos: perguntas.map(pergunta => pergunta.imagem), // Adicionando imagens aqui
+      observacao: formData[itemToSubmit.id]?.text || '',
+    };
     
-    const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
+    console.log('Respostas a serem enviadas:', resposta);
+    try {
+      await submitQuizResponse(
+        resposta.orderServiceId,
+        resposta.quizId,
+        resposta.observacao,
+        resposta.reprovacao,
+        resposta.response, // Passando response
+        resposta.Arquivos // Passando arquivos
+      );
+      setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+    } catch (error) {
+      console.error('Erro ao enviar dados:', error);
+    }
+  }
+};
 
-    for(let pergunta in perguntas) {
-      console.log(pergunta);
-    }
-    console.log("itemToSubmit", itemToSubmit)
-    if (itemToSubmit) {
-      const resposta = {
-        orderServiceId: orderServiceId,               // ID da ordem de serviço
-        quizId: itemToSubmit.id,                      // ID do quiz
-        response: formData[itemToSubmit.id]?.selected || 'N/OK', // Resposta do formulário
-        reprovacao: formData[itemToSubmit.id]?.approved || false, // Se foi reprovado
-        //imagemUrl: 'https://grupoabr.com.br/wp-content/uploads/2020/11/tubos-metalon.jpg', // URL para teste não apagar este comentario 
-        imagemUrl: formData[itemToSubmit.id]?.imageUrl || 'sem imagem', // URL da imagem do uploader
-        observacao: formData[itemToSubmit.id]?.text || '', // Observações
-      };
-  
-      try {
-        // Envia os dados para o endpoint via quizResponseService
-        await submitQuizResponse(resposta);
-  
-        console.log('Dados enviados com sucesso:', JSON.stringify(resposta, null, 2));
-  
-        // Adiciona o ID do item enviado no estado de enviados
-        setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
-  
-        // Exibir mensagem de sucesso ou algum feedback para o usuário, se necessário
-      } catch (error) {
-        console.error('Erro ao enviar dados:', error);
-        // Exibir uma mensagem de erro para o usuário, se necessário
-      }
-    }
-  };
+
 
   if (loading) return <Text>Carregando dados...</Text>;
   if (error) return <Text>{error}</Text>;
@@ -156,7 +160,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                       />
 
                       {/* Image Uploader */}
-                      <ImageUploader onUpload={(imageUrl) => handleImageUpload(subItem.id, imageUrl)} />
+                      <ImageUploader onUpload={(image) => handleImageUpload(subItem.id, image)} />
 
                       {/* Switch */}
                       <View style={styles.switchContainer}>
