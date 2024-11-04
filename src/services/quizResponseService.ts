@@ -1,15 +1,6 @@
 // src/services/quizResponseService.ts
 import api from './api';
 
-// Interface para o corpo da requisição
-interface QuizResponseData {
-  orderServiceId: number;
-  quizId: number;
-  response: string;
-  reprovacao: boolean;
-  observacao: string;
-}
-
 export const submitQuizResponse = async (
   orderServiceId: number,
   quizId: number,
@@ -20,7 +11,6 @@ export const submitQuizResponse = async (
 ): Promise<void> => {
   try {
     const formData = new FormData();
-    
     // Adicionando os campos ao FormData
     formData.append("OrderServiceId", orderServiceId.toString());
     formData.append("QuizId", quizId.toString());

@@ -1,0 +1,24 @@
+import { QuizApiResponse } from '../types/interfaces/FormularioInterfaces';
+import { QuizImagesResponse } from '../types/interfaces/ProcedimentoInterfaces';
+import api from './api';
+
+export const fetchQuizData = async (): Promise<QuizApiResponse> => {
+  try {
+    const response = await api.get<QuizApiResponse>(`/quiz/all?pageNumber=1&pageSize=40`);
+    return response.data;
+  } catch (error) {
+    throw new Error('Erro ao buscar dados do quiz');
+  }
+};
+
+export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
+  try {
+    // Requisição GET para a rota especificada
+    const response = await api.get<QuizImagesResponse>(
+      `https://localhost:7210/api/quizReports/all?PageNumber=1&PageSize=40`
+    );
+    return response.data; // Retorna os dados da resposta da API
+  } catch (error) {
+    throw new Error('Erro ao buscar as imagens do quiz');
+  }
+};

@@ -1,0 +1,3 @@
+interface ImageUploaderProps {
+    onUpload: (image: File | Blob) => void;
+  }

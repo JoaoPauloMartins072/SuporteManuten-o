@@ -1,34 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, TextInput, Switch, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Button, TextInput, Switch, StyleSheet } from 'react-native';
 import { Picker } from '@react-native-picker/picker'; // Importe o Picker
-import { fetchQuizData } from '../services/buscarOs';
 import { colors } from '../../assets/theme';
 import { submitQuizResponse } from '../services/quizResponseService'; // Importe a função
 import ImageUploader from './ImageUploader'; // Importe o seu componente ImageUploader
+import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem } from '../types/interfaces/FormularioInterfaces';
+import { fetchQuizData } from '../services/quizService';
 
-interface QuizItem {
-  id: number;
-  pergunta: string;
-  idPai: number | null;
-}
-
-interface ApiResponse {
-  items: QuizItem[];
-  resultado: string;
-}
-
-interface FormularioOrdemProps {
-  orderServiceId: number;
-}
-
-interface PerguntaImagem {
-  idPergunta: number;
-  imagem: File | Blob;
-  
-}
 
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
-  const [resultado, setResultado] = useState<ApiResponse | null>(null);
+  const [resultado, setResultado] = useState<QuizApiResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob }>>({});
@@ -38,7 +19,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   useEffect(() => {
     const loadQuizData = async () => {
       try {
-        const data: ApiResponse = await fetchQuizData();
+        const data: QuizApiResponse = await fetchQuizData();
         setResultado(data);
       } catch (err) {
         setError('Erro ao carregar dados do quiz');

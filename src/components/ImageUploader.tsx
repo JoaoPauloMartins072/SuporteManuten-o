@@ -12,9 +12,7 @@ import {
 } from 'react-native';
 import Camera from './Camera';
 
-interface ImageUploaderProps {
-  onUpload: (image: File | Blob) => void;
-}
+
 
 const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
   const [imageUris, setImageUris] = useState<string[]>([]);

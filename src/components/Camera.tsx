@@ -1,16 +1,13 @@
-import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
+import { CameraView, CameraType, useCameraPermissions } from 'expo-camera'
 import { useRef, useState } from 'react';
 import { Button, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-
-interface CameraProps {
-  onPhotoTaken: (uri: string) => void;
-  closeCamera: () => void;
-}
+import { CameraProps } from '../types/interfaces/CameraInterfaces';
 
 export default function Camera({ onPhotoTaken, closeCamera }: CameraProps) {
-  const [facing, setFacing] = useState<CameraType>('back');
+  const [facing, setFacing] = useState<"front" | "back">("back");
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<any>(null); // Referência para a câmera
+
 
   if (!permission) {
     return <View />; // Carregando permissões

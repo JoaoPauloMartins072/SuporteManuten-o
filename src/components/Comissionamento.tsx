@@ -3,12 +3,11 @@ import { View, Button, Text, TextInput, StyleSheet, TouchableOpacity } from 'rea
 import { Picker } from '@react-native-picker/picker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { colors } from '../../assets/theme';
-import { enviarRespostasComissionamento, fetchQuizImages } from '../services/buscarOs';
 import ImageUploader from './ImageUploader';
+import { ComissionamentoProps } from '../types/interfaces/ComissionamentoPropsInterfaces';
+import { fetchQuizImages } from '../services/quizService';
+import { enviarRespostasComissionamento } from '../services/responseService';
 
-interface ComissionamentoProps {
-  orderServiceId: number;
-}
 
 const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => {
   const [quizItems, setQuizItems] = useState([]);

@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import ImageUploader from '../components/ImageUploader';
+import { View, StyleSheet } from 'react-native';
+
 
 
 const HomeScreen = () => {
@@ -9,10 +9,7 @@ const HomeScreen = () => {
   };
  
   return (
-    <View style={styles.container}>
-     {/* <ImageUploader onUpload={(imageUrl) => handleImageUpload()} /> */}
-     
-      
+    <View style={styles.container}>      
     </View>
   );
 };

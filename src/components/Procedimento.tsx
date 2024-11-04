@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Button, TouchableOpacity, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { colors } from '../../assets/theme';
-import { enviarRespostasQuiz, fetchQuizImages } from '../services/buscarOs';
+
 import ImageUploader from './ImageUploader';
 import { TextInput } from 'react-native-gesture-handler';
+import { ProcedimentoProps } from '../types/interfaces/ProcedimentoInterfaces';
+import { enviarRespostasQuiz } from '../services/responseService';
+import { fetchQuizImages } from '../services/quizService';
 
-interface ProcedimentoProps {
-    orderServiceId: number;
-}
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     const [quizItems, setQuizItems] = useState([]);

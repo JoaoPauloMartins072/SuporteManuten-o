@@ -1,36 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
-import { fetchUsers } from '../services/buscarOs';
+
 import { NavigationProp, useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../types/NavigationTypes';
+import { OrdemDeServico,  } from '../types/interfaces/OrdemDeServicoInterfaces';
+import { OrdemDeServicoApiResponse } from '../types/interfaces/OsAgendadosInterfaces';
+import { fetchUsers } from '../services/orderService';
 
 // Interface para a resposta da API
-interface ApiResponse {
-  items: OrdemDeServico[];
-}
 
-interface OrdemDeServico {
-  id: number;
-  clienteId: number;
-  protocolo: string;
-  dataSolicitacao: string;
-  status: string;
-  nomeCliente: string;
-  endereco: string;
-  complemento?: string;
-  CEP: string;
-  bairro: string;
-  cidade: string;
-  uf: string;
-  capacidade: number;
-  condensadores: number;
-  evaporadores: number;
-  dataAtendimento: string;
-  dataLote: string;
-  tecnicoId: number;
-  instaladorId: number;
-}
 
 const OsAgendados: React.FC = () => {
   const [ordens, setOrdensDeServico] = useState<OrdemDeServico[]>([]);
@@ -41,7 +20,7 @@ const OsAgendados: React.FC = () => {
   useEffect(() => {
     const loadUsers = async () => {
       try {
-        const response: ApiResponse = await fetchUsers();
+        const response: OrdemDeServicoApiResponse = await fetchUsers();
         //console.log(response); // Adicione este log para verificar a estrutura da resposta
         const { items } = response;
         setOrdensDeServico(items);
