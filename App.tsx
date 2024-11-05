@@ -7,7 +7,6 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import OsAgendados from './src/screens/OsAgendados';
 import DetalheOrdem from './src/screens/DetalheOrdem';
-import Comissionamento from './src/components/Comissionamento';
 
 type RootStackParamList = {
   'Ordem de Serviços Agendados': undefined;

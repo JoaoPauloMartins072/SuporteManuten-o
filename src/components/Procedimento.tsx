@@ -2,26 +2,24 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Button, TouchableOpacity, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { colors } from '../../assets/theme';
-
 import ImageUploader from './ImageUploader';
 import { TextInput } from 'react-native-gesture-handler';
 import { ProcedimentoProps } from '../types/interfaces/ProcedimentoInterfaces';
 import { enviarRespostasQuiz } from '../services/responseService';
 import { fetchQuizImages } from '../services/quizService';
 
-
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     const [quizItems, setQuizItems] = useState([]);
     const [saveStatus, setSaveStatus] = useState({});
     const [formData, setFormData] = useState({});
     const [loading, setLoading] = useState(true);
+    const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
 
     useEffect(() => {
         const loadQuizData = async () => {
             try {
                 const data = await fetchQuizImages();
                 setQuizItems(data.items);
-
                 const savedData = JSON.parse(localStorage.getItem('formData'));
                 if (savedData) {
                     setFormData(savedData);
@@ -35,7 +33,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
         loadQuizData();
     }, []);
-    
+
     const handleSectionSubmit = (parentId: number) => {
         const respostas = quizItems
             .filter(item => item.idPai === parentId)
@@ -47,21 +45,20 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                           (Array.isArray(formData[item.id].imagem) ? formData[item.id].imagem : [formData[item.id].imagem]) 
                           : [], // Garante que Arquivos é um array ou vazio
             }));
-    
+
         console.log('Respostas a serem enviadas:', respostas);
-    
+
         enviarRespostasQuiz(orderServiceId, respostas)
             .then(() => {
                 console.log('Respostas enviadas com sucesso');
+                setSubmittedItems((prev) => [...prev, parentId]); // Atualiza o estado para indicar que foi enviado
             })
             .catch((error) => {
                 console.error('Erro ao enviar respostas:', error);
             });
     };
-    
-    
+
     const handleSave = (parentId: number) => {
-        
         const savedData = {
             ...formData,
             ...quizItems
@@ -92,8 +89,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             }
         }));
     };
-    
-    
 
     const renderItems = (parentId: number) => {
         const parentItems = quizItems.filter(item => item.idPai === parentId);
@@ -134,7 +129,13 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                                 title={`Enviar ${parent.pergunta}`}
                                 onPress={() => handleSectionSubmit(parent.id)}
                                 color={colors.primary}
+                                disabled={submittedItems.includes(parent.id)} // Desativa o botão se já foi enviado
                             />
+                            {submittedItems.includes(parent.id) && (
+                                <View style={styles.enviado}>
+                                    <Text style={styles.enviadoText}>Respostas enviadas com sucesso!</Text>
+                                </View>
+                            )}
                         </View>
                     </View>
                 ))}
@@ -183,6 +184,16 @@ const styles = StyleSheet.create({
         padding: 10,
         borderRadius: 5,
         marginBottom: 10,
+    },
+    enviado: {
+        backgroundColor: '#d9ffd9', 
+        padding: 10,
+        borderRadius: 5,
+        marginTop: 10,
+    },
+    enviadoText: {
+        color: '#4caf50', 
+        fontWeight: 'bold',
     },
 });
 

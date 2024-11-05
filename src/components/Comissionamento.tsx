@@ -8,7 +8,6 @@ import { ComissionamentoProps } from '../types/interfaces/ComissionamentoPropsIn
 import { fetchQuizImages } from '../services/quizService';
 import { enviarRespostasComissionamento } from '../services/responseService';
 
-
 const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => {
   const [quizItems, setQuizItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,15 +15,13 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
   const [selectedSNet, setSelectedSNet] = useState({});
   const [formData, setFormData] = useState({});
   const [saveStatus, setSaveStatus] = useState({});
-
-
+  const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
 
   useEffect(() => {
     const loadQuizData = async () => {
       try {
         const data = await fetchQuizImages();
         setQuizItems(data.items);
-
         const savedData = JSON.parse(localStorage.getItem('formData'));
         if (savedData) {
           setFormData(savedData);
@@ -39,7 +36,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     loadQuizData();
   }, []);
 
-  const handleSectionSubmit = () => {
+  const handleSectionSubmit = (parentId: number) => {
     const respostas = quizItems.map((item) => ({
       id: item.id,
       pergunta: item.pergunta,
@@ -48,10 +45,12 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       sNet: selectedSNet[item.id] !== undefined ? selectedSNet[item.id] : false,
       orderServiceId,
     }));
-    console.log(respostas)
+    console.log(respostas);
+
     enviarRespostasComissionamento(orderServiceId, respostas)
       .then(() => {
         console.log('Respostas enviadas com sucesso');
+        setSubmittedItems((prev) => [...prev, parentId]); // Atualiza o estado para indicar que foi enviado
       })
       .catch((error) => {
         console.error('Erro ao enviar respostas:', error);
@@ -136,7 +135,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           </View>
         ))}
       </View>
-  
+
       {/* Picker para S-Net */}
       <View style={styles.itemContainer}>
         <View style={styles.titleContainer}>
@@ -162,12 +161,21 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           </View>
         ))}
         <View style={styles.submitButtonContainer}>
-          <Button title="Enviar Respostas" onPress={handleSectionSubmit} color={colors.primary} />
+          <Button
+            title="Enviar Respostas"
+            onPress={() => handleSectionSubmit(6)} // Adicionando a lógica para enviar
+            color={colors.primary}
+            disabled={submittedItems.includes(6)} // Desativa o botão se já foi enviado
+          />
+          {submittedItems.includes(6) && (
+            <View style={styles.enviado}>
+              <Text style={styles.enviadoText}>Respostas enviadas com sucesso!</Text>
+            </View>
+          )}
         </View>
       </View>
     </View>
   );
-  
 };
 
 const styles = StyleSheet.create({
@@ -209,6 +217,16 @@ const styles = StyleSheet.create({
   },
   submitButtonContainer: {
     marginTop: 10,
+  },
+  enviado: {
+    backgroundColor: '#d9ffd9', // Fundo verde claro para itens enviados
+    padding: 10,
+    borderRadius: 5,
+    marginTop: 10,
+  },
+  enviadoText: {
+    color: '#4caf50', // Texto verde para sucesso
+    fontWeight: 'bold',
   },
   parentContainer: {
     marginBottom: 15,

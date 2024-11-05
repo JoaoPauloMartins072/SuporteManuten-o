@@ -14,8 +14,7 @@ export const fetchQuizData = async (): Promise<QuizApiResponse> => {
 export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
   try {
     // Requisição GET para a rota especificada
-    const response = await api.get<QuizImagesResponse>(
-      `https://localhost:7210/api/quizReports/all?PageNumber=1&PageSize=40`
+    const response = await api.get<QuizImagesResponse>(`/quizReports/all?PageNumber=1&PageSize=40`
     );
     return response.data; // Retorna os dados da resposta da API
   } catch (error) {
