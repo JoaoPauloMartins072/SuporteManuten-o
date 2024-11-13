@@ -1,15 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
-
 import FormularioOrdem from '../components/FormularioOrdem';
 import Comissionamento from '../components/Comissionamento';
 import CustomScrollView from '../components/CustomScrollView';
 import Procedimento from '../components/Procedimento';
-import { OrdemDeServico } from '../types/interfaces/OrdemDeServicoInterfaces';
+import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { fetchOrderDetails } from '../services/orderService';
-
-
 
 const DetalheOrdem: React.FC = () => {
   const route = useRoute();

@@ -1,6 +1,5 @@
 import React from 'react';
- 
-
+import LoginScreen from '../screens/LoginScreen';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import SettingsScreen from '../screens/SettingsScreen';
 import HomeScreen from '../screens/HomeScreen';
