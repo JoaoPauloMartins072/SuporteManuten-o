@@ -9,15 +9,11 @@ import OsAgendados from './src/screens/OsAgendados';
 import DetalheOrdem from './src/screens/DetalheOrdem';
 import LoginScreen from './src/screens/LoginScreen';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { RootStackParamList } from './src/types/interfaces/RootStackParamList';
+import LogoutScreen from './src/screens/LogoutScreen';
 
-type RootStackParamList = {
-  'Ordem de Serviços Agendados': undefined;
-  DetalheOrdem: { ordemId: number };
-  Login: undefined;
-  MainApp: undefined;
-};
 
-const Stack = createStackNavigator<RootStackParamList>();
+const Stack = createStackNavigator<RootStackParamList>();  // Tipando o Stack Navigator
 const Drawer = createDrawerNavigator();
 
 function MainStack() {
@@ -79,9 +75,10 @@ function DrawerNavigator() {
         component={SettingsScreen} 
       />
       <Drawer.Screen 
-        name="Sair" 
-        component={LoginScreen} // Utilizando LogoutScreen para encapsular o botão de logout
-      />
+  name="Sair" 
+  component={LogoutScreen} 
+/>
+
     </Drawer.Navigator>
   );
 }

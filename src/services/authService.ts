@@ -1,0 +1,30 @@
+import api from './api';
+
+interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+interface LoginResponse {
+  token: string;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+  };
+}
+
+// Serviço para autenticação
+export const loginService = async (credentials: LoginRequest): Promise<LoginResponse> => {
+  try {
+    const response = await api.post<LoginResponse>('auth/authenticate', credentials);
+    return response.data; // Retorna os dados da resposta (token e usuário)
+  } catch (error: any) {
+    // Trata erros e retorna uma mensagem apropriada
+    if (error.response && error.response.data) {
+      throw new Error(error.response.data.message || 'Erro ao fazer login');
+    } else {
+      throw new Error('Erro de rede. Tente novamente mais tarde.');
+    }
+  }
+};

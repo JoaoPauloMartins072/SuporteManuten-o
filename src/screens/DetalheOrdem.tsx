@@ -7,10 +7,14 @@ import CustomScrollView from '../components/CustomScrollView';
 import Procedimento from '../components/Procedimento';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { fetchOrderDetails } from '../services/orderService';
+import { RootStackParamList } from '../types/interfaces/RootStackParamList';
+
 
 const DetalheOrdem: React.FC = () => {
   const route = useRoute();
   const navigation = useNavigation();
+  
+  // Tipagem do parâmetro recebido (ordemId)
   const { ordemId } = route.params as { ordemId: number };
 
   const [ordem, setOrdem] = useState<OrdemDeServico | null>(null);

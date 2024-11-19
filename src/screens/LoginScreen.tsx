@@ -1,37 +1,45 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, Pressable, Dimensions } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Pressable, Dimensions, Alert } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '../../assets/theme';
-import * as Animatable from 'react-native-animatable'; // Biblioteca para animações
+import * as Animatable from 'react-native-animatable';
+import { loginService } from '../services/authService'; // Importa o serviço de login
 
-// Obter o tamanho da tela
 const { width, height } = Dimensions.get('window');
 
 const LoginScreen = () => {
-  const { login } = useAuth();
+  const { login } = useAuth(); // Obtém o método login do contexto
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = () => {
-    // Apenas um login simulado; chame `login()` para definir o estado como autenticado
-    login();
+  const handleLogin = async () => {
+    if (!email || !password) {
+      Alert.alert('Erro', 'Por favor, preencha todos os campos.');
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await loginService({ email, password }); // Chama o serviço de login
+      // Aqui você pode armazenar o token, se necessário
+      console.log('Token recebido:', response.token);
+      login(); // Atualiza o estado de autenticação
+    } catch (error: any) {
+      Alert.alert('Erro de Autenticação', error.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <View style={styles.container}>
-      <Animatable.Text 
-        style={styles.title} 
-        animation="fadeIn" 
-        duration={1500} // Tempo da animação
-      >
+      <Animatable.Text style={styles.title} animation="fadeIn" duration={1500}>
         Log in
       </Animatable.Text>
-      
-      <Animatable.View 
-        animation="fadeInUp" 
-        duration={1500} 
-        delay={500} // Adiciona um pequeno atraso entre as animações
-      >
+
+      <Animatable.View animation="fadeInUp" duration={1500} delay={500}>
         <TextInput
           style={styles.input}
           placeholder="Email"
@@ -40,12 +48,8 @@ const LoginScreen = () => {
           onChangeText={setEmail}
         />
       </Animatable.View>
-      
-      <Animatable.View 
-        animation="fadeInUp" 
-        duration={1500} 
-        delay={1000} // Atraso maior para o campo de senha
-      >
+
+      <Animatable.View animation="fadeInUp" duration={1500} delay={1000}>
         <TextInput
           style={styles.input}
           placeholder="Senha"
@@ -54,25 +58,21 @@ const LoginScreen = () => {
           onChangeText={setPassword}
         />
       </Animatable.View>
-      
-      <Animatable.View 
-        animation="fadeInUp" 
-        duration={1500} 
-        delay={1500} // Atraso para o botão
-      >
-        <Pressable 
-          style={({ pressed }) => [
-            styles.button,
-            pressed && styles.buttonPressed
-          ]}
+
+      <Animatable.View animation="fadeInUp" duration={1500} delay={1500}>
+        <Pressable
+          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
           onPress={handleLogin}
+          disabled={isLoading}
         >
-          <Text style={styles.buttonText}>Entrar</Text>
+          <Text style={styles.buttonText}>
+            {isLoading ? 'Entrando...' : 'Entrar'}
+          </Text>
         </Pressable>
       </Animatable.View>
     </View>
   );
-}
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -83,43 +83,43 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   title: {
-    fontSize: 30, // Aumentei o tamanho da fonte para chamar mais atenção
+    fontSize: 30,
     color: '#fff',
     fontWeight: 'bold',
     marginBottom: 20,
-    textShadowColor: '#000',  // Cor da sombra
-    textShadowOffset: { width: 2, height: 2 }, // Deslocamento da sombra
-    textShadowRadius: 10,  // Espalhamento da sombra
+    textShadowColor: '#000',
+    textShadowOffset: { width: 2, height: 2 },
+    textShadowRadius: 10,
   },
   input: {
-    width: width * 0.8,  // 80% da largura da tela
-    height: height * 0.06,  // Ajusta a altura do campo de entrada de forma proporcional à altura da tela
+    width: width * 0.8,
+    height: height * 0.06,
     backgroundColor: colors.secondary,
     borderRadius: 8,
     paddingHorizontal: 10,
     fontSize: 16,
     color: '#fff',
     marginBottom: 15,
-    shadowColor: '#000', // Cor da sombra
-    shadowOffset: { width: 0, height: 2 }, // Deslocamento da sombra
-    shadowOpacity: 0.3, // Opacidade da sombra
-    shadowRadius: 4, // Raio da sombra
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
   },
   button: {
-    width: width * 0.6,  // 60% da largura da tela
-    height: height * 0.06,  // 6% da altura da tela
+    width: width * 0.6,
+    height: height * 0.06,
     backgroundColor: colors.secondary,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 20,
-    shadowColor: '#000', // Sombra para o botão
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
   },
   buttonPressed: {
-    backgroundColor: '#ff820d', // Cor alternativa para o estado pressionado
+    backgroundColor: '#ff820d',
   },
   buttonText: {
     fontSize: 18,

@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext } from 'react';
 
+// Interface para o contexto de autenticação
 interface AuthContextType {
   isAuthenticated: boolean;
   login: () => void;
@@ -9,12 +10,19 @@ interface AuthContextType {
 // Criando o AuthContext
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// O componente AuthProvider agora aceita children e é exportado corretamente
+// Provedor do AuthContext
 export const AuthProvider: React.FC<React.PropsWithChildren<{}>> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  const login = () => setIsAuthenticated(true);
-  const logout = () => setIsAuthenticated(false);
+  // Função de login
+  const login = () => {
+    setIsAuthenticated(true);
+  };
+
+  // Função de logout
+  const logout = () => {
+    setIsAuthenticated(false);
+  };
 
   return (
     <AuthContext.Provider value={{ isAuthenticated, login, logout }}>
@@ -23,7 +31,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren<{}>> = ({ children }
   );
 };
 
-// Função para usar o AuthContext em outros componentes
+// Hook para acessar o AuthContext
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (context === undefined) {

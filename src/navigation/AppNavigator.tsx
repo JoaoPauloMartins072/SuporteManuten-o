@@ -1,22 +1,48 @@
+// src/navigation/AppNavigator.tsx
 import React from 'react';
+import { createStackNavigator } from '@react-navigation/stack';
 import { createDrawerNavigator } from '@react-navigation/drawer';
-import { Button } from 'react-native';
-import { useAuth } from '../context/AuthContext';
 import HomeScreen from '../screens/HomeScreen';
-import OsAgendados from '../screens/OsAgendados';
-import SettingsScreen from '../screens/SettingsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import SettingsScreen from '../screens/SettingsScreen';
+import OsAgendados from '../screens/OsAgendados';
+import DetalheOrdem from '../screens/DetalheOrdem';
+import LoginScreen from '../screens/LoginScreen';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+import { NavigationContainer } from '@react-navigation/native';
+import { RootStackParamList } from '../types/interfaces/RootStackParamList';
+import LogoutScreen from '../screens/LogoutScreen';
 
+
+const Stack = createStackNavigator<RootStackParamList>(); // Tipando o Stack Navigator
 const Drawer = createDrawerNavigator();
 
-function AppNavigator({ navigation }) {
-  const { logout } = useAuth(); // Pega a função de logout do contexto
+function MainStack() {
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerStyle: {
+          backgroundColor: '#ff820d',
+        },
+        headerTintColor: '#fff',
+      }}
+    >
+      <Stack.Screen
+        name="Ordem de Serviços Agendados"
+        component={OsAgendados}
+      />
+      <Stack.Screen
+        name="DetalheOrdem"
+        component={DetalheOrdem}
+        options={({ route }) => ({
+          title: `Detalhes da Ordem ${route.params.ordemId}`,
+        })}
+      />
+    </Stack.Navigator>
+  );
+}
 
-  const handleLogout = () => {
-    logout(); // Limpar os dados de autenticação
-    navigation.navigate('Login'); // Navegar para a tela de login após logout
-  };
-
+function DrawerNavigator() {
   return (
     <Drawer.Navigator
       initialRouteName="Home"
@@ -33,20 +59,58 @@ function AppNavigator({ navigation }) {
         headerTintColor: '#fff',
       }}
     >
-      <Drawer.Screen name="Home" component={HomeScreen} />
-      <Drawer.Screen name="Ordem de Serviços Agendados" component={OsAgendados} />
-      <Drawer.Screen name="Settings" component={SettingsScreen} />
-      <Drawer.Screen name="Profile" component={ProfileScreen} />
       <Drawer.Screen
-        name="Sair"
-        component={() => null} // Não renderiza uma tela, apenas executa a função de logout
-        options={{
-          drawerLabel: () => <Button title="Sair" onPress={handleLogout} />, // Botão de sair no menu lateral
-        }}
+        name="Home"
+        component={HomeScreen}
       />
+      <Drawer.Screen
+        name="Ordem de Serviços Agendados"
+        component={MainStack}
+      />
+      <Drawer.Screen
+        name="Profile"
+        component={ProfileScreen}
+      />
+      <Drawer.Screen
+        name="Settings"
+        component={SettingsScreen}
+      />
+      <Drawer.Screen 
+  name="Sair" 
+  component={LogoutScreen} 
+/>
+
+      
+
     </Drawer.Navigator>
   );
 }
 
+function AppNavigator() {
+  const { isAuthenticated } = useAuth();
 
-export default AppNavigator;
+  return (
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {isAuthenticated ? (
+          // Renderiza o DrawerNavigator apenas se o usuário estiver autenticado
+          <Stack.Screen name="MainApp" component={DrawerNavigator} />
+        ) : (
+          // Renderiza a tela de login caso contrário
+          <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <NavigationContainer>
+        <AppNavigator />
+      </NavigationContainer>
+    </AuthProvider>
+  );
+}
