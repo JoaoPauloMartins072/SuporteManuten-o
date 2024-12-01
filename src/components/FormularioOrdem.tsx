@@ -1,35 +1,72 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, TextInput, Switch, StyleSheet } from 'react-native';
-import { Picker } from '@react-native-picker/picker'; // Importe o Picker
+import { View, Text, Button, TextInput, Switch, StyleSheet, Image } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
 import { colors } from '../../assets/theme';
-import { submitQuizResponse } from '../services/quizResponseService'; // Importe a função
-import ImageUploader from './ImageUploader'; // Importe o seu componente ImageUploader
+import { fetchQuizResponses, submitQuizResponse } from '../services/quizResponseService';
+import ImageUploader from './ImageUploader';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData } from '../services/quizService';
-
 
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<QuizApiResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob }>>({});
-  const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
-  const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
+  const [submittedItems, setSubmittedItems] = useState<number[]>([]);
+  const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
 
+ 
   useEffect(() => {
     const loadQuizData = async () => {
       try {
+        console.log('Iniciando carregamento das perguntas...');
         const data: QuizApiResponse = await fetchQuizData();
         setResultado(data);
+  
+        console.log('Carregando todas as respostas...');
+        const allResponses = await fetchQuizResponses(orderServiceId);
+  
+        const filteredResponses = allResponses.filter(
+          (response) => response.orderServiceId === orderServiceId
+        );
+  
+        console.log('Respostas filtradas pelo orderServiceId:', filteredResponses);
+  
+        const initialFormData = {};
+        const initialPerguntaImagens = [];
+  
+        filteredResponses.forEach((response) => {
+          const quizId = response.quizId;
+          initialFormData[quizId] = {
+            text: response.observacao || '',
+            selected: response.resposta || 'N/OK',
+            approved: response.reprovacao || false,
+          };
+  
+          if (response.imagemUrl) {
+            initialPerguntaImagens.push({
+              idPergunta: quizId,
+              imagem: { uri: response.imagemUrl },
+            });
+          }
+        });
+  
+        setFormData(initialFormData);
+        setPerguntaImagens(initialPerguntaImagens);
       } catch (err) {
-        setError('Erro ao carregar dados do quiz');
+        console.error('Erro ao carregar dados do quiz ou respostas:', err);
+        setError('Erro ao carregar dados do quiz ou respostas.');
       } finally {
         setLoading(false);
       }
     };
-
+  
     loadQuizData();
-  }, []);
+  }, [orderServiceId]); // Recarrega sempre que orderServiceId mudar
+  
+  
+
+
 
   const handleSwitchChange = (id: number, value: boolean) => {
     setFormData((prevData) => ({
@@ -55,46 +92,41 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   const handleImageUpload = (id: number, imageFile: File | Blob) => {
     console.log(`Imagem recebida para ID ${id}:`, imageFile);
     setPerguntaImagens((prevPerguntaImagens) => [
-        ...prevPerguntaImagens, 
-        { idPergunta: id, imagem: imageFile }
+      ...prevPerguntaImagens,
+      { idPergunta: id, imagem: imageFile },
     ]);
-};
+  };
 
+  const handleSubmit = async (subItemId: number) => {
+    const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
 
- 
-const handleSubmit = async (subItemId: number) => {
-  const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
-  
-  // Filtrar as perguntas para obter imagens associadas ao subItemId
-  const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
+    const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
 
-  if (itemToSubmit) {
-    const resposta = {
-      orderServiceId: orderServiceId,
-      quizId: itemToSubmit.id,
-      response: formData[itemToSubmit.id]?.selected || 'N/OK',
-      reprovacao: formData[itemToSubmit.id]?.approved || false,
-      Arquivos: perguntas.map(pergunta => pergunta.imagem), // Adicionando imagens aqui
-      observacao: formData[itemToSubmit.id]?.text || '',
-    };
-    
-    console.log('Respostas a serem enviadas:', resposta);
-    try {
-      await submitQuizResponse(
-        resposta.orderServiceId,
-        resposta.quizId,
-        resposta.observacao,
-        resposta.reprovacao,
-        resposta.response, // Passando response
-        resposta.Arquivos // Passando arquivos
-      );
-      setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
-    } catch (error) {
-      console.error('Erro ao enviar dados:', error);
+    if (itemToSubmit) {
+      const resposta = {
+        orderServiceId: orderServiceId,
+        quizId: itemToSubmit.id,
+        response: formData[itemToSubmit.id]?.selected || 'N/OK',
+        reprovacao: formData[itemToSubmit.id]?.approved || false,
+        Arquivos: perguntas.map((pergunta) => pergunta.imagem),
+        observacao: formData[itemToSubmit.id]?.text || '',
+      };
+
+      try {
+        await submitQuizResponse(
+          resposta.orderServiceId,
+          resposta.quizId,
+          resposta.observacao,
+          resposta.reprovacao,
+          resposta.response,
+          resposta.Arquivos
+        );
+        setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+      } catch (error) {
+        console.error('Erro ao enviar dados:', error);
+      }
     }
-  }
-};
-
+  };
 
 
   if (loading) return <Text>Carregando dados...</Text>;
@@ -121,7 +153,7 @@ const handleSubmit = async (subItemId: number) => {
                       {/* Select (Drop-down) */}
                       <Text style={styles.label}>Selecione uma opção:</Text>
                       <Picker
-                        selectedValue={formData[subItem.id]?.selected || ''}
+                        selectedValue={formData[subItem.id]?.selected || 'N/OK'}
                         onValueChange={(value) => handleSelectChange(subItem.id, value)}
                         style={styles.input}
                       >
@@ -131,7 +163,6 @@ const handleSubmit = async (subItemId: number) => {
                       </Picker>
 
                       {/* Text Area */}
-                      <Text style={styles.label}>Comentário:</Text>
                       <TextInput
                         style={styles.textArea}
                         multiline
@@ -140,7 +171,7 @@ const handleSubmit = async (subItemId: number) => {
                         onChangeText={(value) => handleTextChange(subItem.id, value)}
                       />
 
-                      {/* Image Uploader */}
+                      {/* ImageUploader */}
                       <ImageUploader onUpload={(image) => handleImageUpload(subItem.id, image)} />
 
                       {/* Switch */}
@@ -198,7 +229,7 @@ const styles = StyleSheet.create({
   itemTitulo: {
     fontWeight: 'bold',
     fontSize: 20,
-    color: colors.secondary, 
+    color: colors.secondary,
     marginBottom: 10,
   },
   subItemContainer: {
@@ -207,7 +238,7 @@ const styles = StyleSheet.create({
   },
   subItemTexto: {
     fontSize: 16,
-    color: colors.secondary, 
+    color: colors.secondary,
     fontWeight: 'bold',
   },
   label: {

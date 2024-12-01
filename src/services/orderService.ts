@@ -1,6 +1,6 @@
+
 import api from './api';
-import { OrdemDeServico } from '../types/interfaces/OrdemDeServicoInterfaces';
-import { OrdemDeServicoApiResponse } from '../types/interfaces/OsAgendadosInterfaces';
+import { OrdemDeServico, OrdemDeServicoApiResponse } from '../types/interfaces/OsAgendadosInterfaces';
 
 export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico> => {
   try {

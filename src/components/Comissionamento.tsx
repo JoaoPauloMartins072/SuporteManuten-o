@@ -3,7 +3,6 @@ import { View, Button, Text, TextInput, StyleSheet, TouchableOpacity } from 'rea
 import { Picker } from '@react-native-picker/picker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { colors } from '../../assets/theme';
-import ImageUploader from './ImageUploader';
 import { ComissionamentoProps } from '../types/interfaces/ComissionamentoPropsInterfaces';
 import { fetchQuizImages } from '../services/quizService';
 import { enviarRespostasComissionamento } from '../services/responseService';
@@ -79,34 +78,9 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     }, 2000);
   };
 
-  const handleImageUpload = (image: any) => {
-    console.log('Imagem enviada:', image);
-  };
-
   if (loading) {
     return <Text>Carregando...</Text>;
-  }
-
-  const renderItems = (parentId: number) => {
-    const parentItems = quizItems.filter(item => item.idPai === parentId);
-    if (parentItems.length === 0) return null;
-
-    return parentItems.map((item) => (
-      <View key={item.id} style={styles.item}>
-        <Text style={styles.subtitle}>{item.pergunta}</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Digite a justificativa por não haver foto"
-          onChangeText={(text) => setFormData((prevState) => ({
-            ...prevState,
-            [item.id]: { comentario: text },
-          }))}
-          value={formData[item.id]?.comentario}
-        />
-        <ImageUploader onUpload={handleImageUpload} />
-      </View>
-    ));
-  };
+  } 
 
   return (
     <View style={styles.container}>

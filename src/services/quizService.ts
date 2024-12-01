@@ -1,3 +1,4 @@
+
 import { QuizApiResponse } from '../types/interfaces/FormularioInterfaces';
 import { QuizImagesResponse } from '../types/interfaces/ProcedimentoInterfaces';
 import api from './api';

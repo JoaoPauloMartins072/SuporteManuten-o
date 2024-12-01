@@ -1,4 +1,5 @@
-// src/services/quizResponseService.ts
+
+//Referente ao FormularioOrdem
 import api from './api';
 
 export const submitQuizResponse = async (
@@ -39,3 +40,17 @@ export const submitQuizResponse = async (
     throw new Error('Falha ao enviar os dados ao servidor');
   }
 };
+
+export const fetchQuizResponses = async (orderServiceId: number) => {
+  try {
+    const response = await api.get(`/quizResponse/searchOrderService?orderServiceId=${orderServiceId}`);
+    console.log('fetchQuizResponses response:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('Erro em fetchQuizResponses:', error);
+    throw error;
+  }
+};
+
+
+

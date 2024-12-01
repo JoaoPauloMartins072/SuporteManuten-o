@@ -1,3 +1,4 @@
+//Referente ao comissionamento
 import api from './api';
 
 export const enviarRespostasComissionamento = async (ordemServicoId: number, respostas: any[]): Promise<void> => {
@@ -40,6 +41,16 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
     }
   } catch (error) {
     console.error('Erro ao enviar respostas:', error);
+    throw error;
+  }
+};
+
+export const fetchQuizReportResponses = async (orderServiceId: number) => {
+  try {
+    const response = await api.get(`/quizReportResponses/${orderServiceId}`);
+    return response.data; // Certifique-se de que o backend retorna as respostas no formato correto
+  } catch (error) {
+    console.error('Erro ao buscar respostas:', error);
     throw error;
   }
 };
