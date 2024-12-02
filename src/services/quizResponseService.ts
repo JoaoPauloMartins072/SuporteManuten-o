@@ -1,6 +1,14 @@
-
-//Referente ao FormularioOrdem
+// src/services/quizResponseService.ts
 import api from './api';
+
+// Interface para o corpo da requisição
+interface QuizResponseData {
+  orderServiceId: number;
+  quizId: number;
+  response: string;
+  reprovacao: boolean;
+  observacao: string;
+}
 
 export const submitQuizResponse = async (
   orderServiceId: number,
@@ -12,6 +20,7 @@ export const submitQuizResponse = async (
 ): Promise<void> => {
   try {
     const formData = new FormData();
+    
     // Adicionando os campos ao FormData
     formData.append("OrderServiceId", orderServiceId.toString());
     formData.append("QuizId", quizId.toString());
@@ -40,17 +49,3 @@ export const submitQuizResponse = async (
     throw new Error('Falha ao enviar os dados ao servidor');
   }
 };
-
-export const fetchQuizResponses = async (orderServiceId: number) => {
-  try {
-    const response = await api.get(`/quizResponse/searchOrderService?orderServiceId=${orderServiceId}`);
-    console.log('fetchQuizResponses response:', response.data);
-    return response.data;
-  } catch (error) {
-    console.error('Erro em fetchQuizResponses:', error);
-    throw error;
-  }
-};
-
-
-
