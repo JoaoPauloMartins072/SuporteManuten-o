@@ -4,8 +4,8 @@ import { Picker } from '@react-native-picker/picker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { colors } from '../../assets/theme';
 import { ComissionamentoProps } from '../types/interfaces/ComissionamentoPropsInterfaces';
-import { fetchQuizImages } from '../services/quizService';
-import { enviarRespostasComissionamento } from '../services/responseService';
+import { fetchQuizImages, fetchSavedResponses } from '../services/quizService';
+import { enviarRespostasComissionamento, fetchComissionamentoResponses } from '../services/responseService';
 
 const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => {
   const [quizItems, setQuizItems] = useState([]);
@@ -18,43 +18,59 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
 
   useEffect(() => {
     const loadQuizData = async () => {
+      setLoading(true);
       try {
-        const data = await fetchQuizImages();
-        setQuizItems(data.items);
-        const savedData = JSON.parse(localStorage.getItem('formData'));
-        if (savedData) {
-          setFormData(savedData);
-        }
+        // Buscar perguntas e respostas salvas
+        const [quizData, savedResponses] = await Promise.all([
+          fetchQuizImages(),
+          fetchComissionamentoResponses(orderServiceId),
+        ]);
+  
+        setQuizItems(quizData.items);
+  
+        // Mapear respostas salvas ao estado formData
+        const initialFormData = savedResponses.reduce((acc: any, response: any) => {
+          acc[response.quizId] = {
+            comentario: response.observacao || '',
+            documentacao: response.documentacao || 'N/OK',
+            sNet: response.sNet || 'N/OK',
+          };
+          return acc;
+        }, {});
+  
+        setFormData(initialFormData);
       } catch (error) {
-        console.error('Erro ao buscar dados do quiz:', error);
+        console.error('Erro ao buscar dados do Comissionamento:', error);
       } finally {
         setLoading(false);
       }
     };
-
+  
     loadQuizData();
-  }, []);
+  }, [orderServiceId]);
+  
 
-  const handleSectionSubmit = (parentId: number) => {
-    const respostas = quizItems.map((item) => ({
-      id: item.id,
-      pergunta: item.pergunta,
-      comentario: formData[item.id]?.comentario || '',
-      documentacao: selectedDocumentacao[item.id] !== undefined ? selectedDocumentacao[item.id] : false,
-      sNet: selectedSNet[item.id] !== undefined ? selectedSNet[item.id] : false,
-      orderServiceId,
-    }));
-    console.log(respostas);
-
-    enviarRespostasComissionamento(orderServiceId, respostas)
-      .then(() => {
-        console.log('Respostas enviadas com sucesso');
-        setSubmittedItems((prev) => [...prev, parentId]); // Atualiza o estado para indicar que foi enviado
-      })
-      .catch((error) => {
-        console.error('Erro ao enviar respostas:', error);
-      });
+  const handleSectionSubmit = async (parentId: number) => {
+    const respostas = quizItems
+      .filter((item) => item.idPai === parentId)
+      .map((item) => ({
+        id: item.id,
+        pergunta: item.pergunta,
+        comentario: formData[item.id]?.comentario || '',
+        documentacao: formData[item.id]?.documentacao || 'N/OK',
+        sNet: formData[item.id]?.sNet || 'N/OK',
+        orderServiceId,
+      }));
+  
+    try {
+      await enviarRespostasComissionamento(orderServiceId, respostas);
+      console.log('Respostas do Comissionamento enviadas com sucesso');
+      setSubmittedItems((prev) => [...prev, parentId]);
+    } catch (error) {
+      console.error('Erro ao enviar respostas do Comissionamento:', error);
+    }
   };
+  
 
   const handleSave = (parentId: number) => {
     const savedData = {
