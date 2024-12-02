@@ -20,27 +20,32 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     const loadQuizData = async () => {
       setLoading(true);
       try {
-        // Buscar perguntas e respostas salvas
-        const [quizData, savedResponses] = await Promise.all([
-          fetchQuizImages(),
-          fetchComissionamentoResponses(orderServiceId),
-        ]);
+        // Buscar perguntas
+        const quizData = await fetchQuizImages();
+        setQuizItems(quizData.items || []);
   
-        setQuizItems(quizData.items);
+        // Tentar carregar respostas salvas
+        try {
+          const savedResponses = await fetchComissionamentoResponses(orderServiceId);
   
-        // Mapear respostas salvas ao estado formData
-        const initialFormData = savedResponses.reduce((acc: any, response: any) => {
-          acc[response.quizId] = {
-            comentario: response.observacao || '',
-            documentacao: response.documentacao || 'N/OK',
-            sNet: response.sNet || 'N/OK',
-          };
-          return acc;
-        }, {});
+          // Mapear respostas salvas ao estado formData
+          const initialFormData = savedResponses.reduce((acc: any, response: any) => {
+            acc[response.quizId] = {
+              comentario: response.observacao || '',
+              documentacao: response.documentacao || 'N/OK',
+              sNet: response.sNet || 'N/OK',
+            };
+            return acc;
+          }, {});
   
-        setFormData(initialFormData);
+          setFormData(initialFormData);
+        } catch (error) {
+          console.warn('Nenhuma resposta salva encontrada ou erro ao buscar:', error);
+          // Manter o estado de formData vazio para evitar erros
+          setFormData({});
+        }
       } catch (error) {
-        console.error('Erro ao buscar dados do Comissionamento:', error);
+        console.error('Erro ao carregar perguntas do Comissionamento:', error);
       } finally {
         setLoading(false);
       }
@@ -49,28 +54,29 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     loadQuizData();
   }, [orderServiceId]);
   
+  
 
-  const handleSectionSubmit = async (parentId: number) => {
-    const respostas = quizItems
-      .filter((item) => item.idPai === parentId)
-      .map((item) => ({
-        id: item.id,
-        pergunta: item.pergunta,
-        comentario: formData[item.id]?.comentario || '',
-        documentacao: formData[item.id]?.documentacao || 'N/OK',
-        sNet: formData[item.id]?.sNet || 'N/OK',
-        orderServiceId,
-      }));
-  
-    try {
-      await enviarRespostasComissionamento(orderServiceId, respostas);
-      console.log('Respostas do Comissionamento enviadas com sucesso');
-      setSubmittedItems((prev) => [...prev, parentId]);
-    } catch (error) {
-      console.error('Erro ao enviar respostas do Comissionamento:', error);
-    }
-  };
-  
+const handleSectionSubmit = async (parentId: number) => {
+  const respostas = quizItems
+    .filter((item) => item.idPai === parentId)
+    .map((item) => ({
+      id: item.id,
+      pergunta: item.pergunta,
+      comentario: formData[item.id]?.comentario || '',
+      documentacao: formData[item.id]?.documentacao || 'N/OK',
+      sNet: formData[item.id]?.sNet || 'N/OK',
+      orderServiceId,
+    }));
+
+  try {
+    await enviarRespostasComissionamento(orderServiceId, respostas);
+    console.log('Respostas do Comissionamento enviadas com sucesso');
+    setSubmittedItems((prev) => [...prev, parentId]);
+  } catch (error) {
+    console.error('Erro ao enviar respostas do Comissionamento:', error);
+  }
+};
+
 
   const handleSave = (parentId: number) => {
     const savedData = {
@@ -94,9 +100,9 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     }, 2000);
   };
 
-  if (loading) {
-    return <Text>Carregando...</Text>;
-  } 
+  if (loading) return <Text>Carregando...</Text>;
+if (!quizItems || quizItems.length === 0) return <Text>Nenhuma pergunta encontrada.</Text>;
+
 
   return (
     <View style={styles.container}>
@@ -112,16 +118,22 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           <View key={item.id} style={styles.item}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
             <Picker
-              selectedValue={selectedDocumentacao[item.id] || 'N/OK'}
-              onValueChange={(itemValue) => setSelectedDocumentacao((prevState) => ({
-                ...prevState,
-                [item.id]: itemValue
-              }))}
-              style={styles.input}
-            >
-              <Picker.Item label="N/OK" value="N/OK" />
-              <Picker.Item label="OK" value="OK" />
-            </Picker>
+  selectedValue={formData[item.id]?.documentacao || 'N/OK'}
+  onValueChange={(itemValue) =>
+    setFormData((prevState) => ({
+      ...prevState,
+      [item.id]: {
+        ...(prevState[item.id] || {}),
+        documentacao: itemValue,
+      },
+    }))
+  }
+  style={styles.input}
+>
+  <Picker.Item label="N/OK" value="N/OK" />
+  <Picker.Item label="OK" value="OK" />
+</Picker>
+
           </View>
         ))}
       </View>

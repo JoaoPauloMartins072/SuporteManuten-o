@@ -21,38 +21,41 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     const loadFormData = async () => {
       setLoading(true);
       try {
-        // Buscar perguntas e respostas salvas
-        const [quizData, savedResponses] = await Promise.all([
-          fetchQuizData(),
-          fetchSavedResponses(orderServiceId),
-        ]);
-
-        setResultado(quizData);
-
-        console.log('Perguntas:', quizData);
-        console.log('Respostas Salvas:', savedResponses);
-
-        // Mapear respostas para preencher o formData pelo quizId
-        const initialFormData = savedResponses.reduce((acc: any, response: any) => {
-          acc[response.quizId] = {
-            text: response.observacao || '',
-            selected: response.resposta || 'N/OK',
-            approved: response.reprovacao || false,
-          };
-          return acc;
-        }, {});
-
-        setFormData(initialFormData);
+        // Buscar perguntas
+        const quizData = await fetchQuizData();
+        setResultado(quizData || { items: [], resultado: '' });
+  
+        // Tentar carregar respostas salvas
+        try {
+          const savedResponses = await fetchSavedResponses(orderServiceId);
+  
+          // Mapear respostas salvas para preencher o formData pelo quizId
+          const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
+            acc[response.quizId] = {
+              text: response.observacao || '',
+              selected: response.resposta || 'N/OK',
+              approved: response.reprovacao || false,
+            };
+            return acc;
+          }, {}) || {};
+  
+          setFormData(initialFormData);
+        } catch (error) {
+          console.warn('Nenhuma resposta salva encontrada ou erro ao buscar:', error);
+          // Mesmo que falhe ao carregar respostas, perguntas serão exibidas
+          setFormData({});
+        }
       } catch (err) {
-        console.error('Erro ao carregar dados:', err);
-        setError('Erro ao carregar dados do formulário');
+        console.error('Erro ao carregar perguntas:', err);
+        setError('Erro ao carregar perguntas do formulário.');
       } finally {
         setLoading(false);
       }
     };
-
+  
     loadFormData();
   }, [orderServiceId]);
+  
 
 
   const handleSwitchChange = (id: number, value: boolean) => {
@@ -120,9 +123,9 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   };
 
 
-
   if (loading) return <Text>Carregando dados...</Text>;
-  if (error) return <Text>{error}</Text>;
+  if (!resultado || !resultado.items) return <Text>Erro ao carregar perguntas.</Text>;
+  
 
   return (
     <View style={styles.container}>

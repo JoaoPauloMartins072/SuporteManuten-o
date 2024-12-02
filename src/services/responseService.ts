@@ -78,7 +78,7 @@ export const fetchQuizReportResponses = async (orderServiceId: number) => {
 
 export const fetchComissionamentoResponses = async (orderServiceId: number): Promise<any[]> => {
   try {
-    const response = await api.get(`/quizReportResponses/searchOrderService?orderServiceId=${orderServiceId}`);
+    const response = await api.get(`/quizReportResponses?orderServiceId=${orderServiceId}`);
     console.log('Respostas do Comissionamento:', response.data);
     return response.data; // Certifique-se de que o backend retorna as respostas no formato esperado
   } catch (error) {
