@@ -5,7 +5,7 @@ import { colors } from '../../assets/theme';
 import { submitQuizResponse } from '../services/quizResponseService';
 import ImageUploader from './ImageUploader';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem } from '../types/interfaces/FormularioInterfaces';
-import { fetchQuizData } from '../services/quizService';
+import { fetchQuizData, fetchSavedResponses } from '../services/quizService';
 
 
 
@@ -18,19 +18,42 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
 
   useEffect(() => {
-    const loadQuizData = async () => {
+    const loadFormData = async () => {
+      setLoading(true);
       try {
-        const data: QuizApiResponse = await fetchQuizData();
-        setResultado(data);
+        // Buscar perguntas e respostas salvas
+        const [quizData, savedResponses] = await Promise.all([
+          fetchQuizData(),
+          fetchSavedResponses(orderServiceId),
+        ]);
+
+        setResultado(quizData);
+
+        console.log('Perguntas:', quizData);
+        console.log('Respostas Salvas:', savedResponses);
+
+        // Mapear respostas para preencher o formData pelo quizId
+        const initialFormData = savedResponses.reduce((acc: any, response: any) => {
+          acc[response.quizId] = {
+            text: response.observacao || '',
+            selected: response.resposta || 'N/OK',
+            approved: response.reprovacao || false,
+          };
+          return acc;
+        }, {});
+
+        setFormData(initialFormData);
       } catch (err) {
-        setError('Erro ao carregar dados do quiz');
+        console.error('Erro ao carregar dados:', err);
+        setError('Erro ao carregar dados do formulário');
       } finally {
         setLoading(false);
       }
     };
 
-    loadQuizData();
-  }, []);
+    loadFormData();
+  }, [orderServiceId]);
+
 
   const handleSwitchChange = (id: number, value: boolean) => {
     setFormData((prevData) => ({
@@ -56,45 +79,45 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   const handleImageUpload = (id: number, imageFile: File | Blob) => {
     console.log(`Imagem recebida para ID ${id}:`, imageFile);
     setPerguntaImagens((prevPerguntaImagens) => [
-        ...prevPerguntaImagens, 
-        { idPergunta: id, imagem: imageFile }
+      ...prevPerguntaImagens,
+      { idPergunta: id, imagem: imageFile }
     ]);
-};
+  };
 
 
- 
-const handleSubmit = async (subItemId: number) => {
-  const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
-  
-  // Filtrar as perguntas para obter imagens associadas ao subItemId
-  const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
 
-  if (itemToSubmit) {
-    const resposta = {
-      orderServiceId: orderServiceId,
-      quizId: itemToSubmit.id,
-      response: formData[itemToSubmit.id]?.selected || 'N/OK',
-      reprovacao: formData[itemToSubmit.id]?.approved || false,
-      Arquivos: perguntas.map(pergunta => pergunta.imagem), // Adicionando imagens aqui
-      observacao: formData[itemToSubmit.id]?.text || '',
-    };
-    
-    console.log('Respostas a serem enviadas:', resposta);
-    try {
-      await submitQuizResponse(
-        resposta.orderServiceId,
-        resposta.quizId,
-        resposta.observacao,
-        resposta.reprovacao,
-        resposta.response, // Passando response
-        resposta.Arquivos // Passando arquivos
-      );
-      setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
-    } catch (error) {
-      console.error('Erro ao enviar dados:', error);
+  const handleSubmit = async (subItemId: number) => {
+    const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
+
+    // Filtrar as perguntas para obter imagens associadas ao subItemId
+    const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
+
+    if (itemToSubmit) {
+      const resposta = {
+        orderServiceId: orderServiceId,
+        quizId: itemToSubmit.id,
+        response: formData[itemToSubmit.id]?.selected || 'N/OK',
+        reprovacao: formData[itemToSubmit.id]?.approved || false,
+        Arquivos: perguntas.map(pergunta => pergunta.imagem), // Adicionando imagens aqui
+        observacao: formData[itemToSubmit.id]?.text || '',
+      };
+
+      console.log('Respostas a serem enviadas:', resposta);
+      try {
+        await submitQuizResponse(
+          resposta.orderServiceId,
+          resposta.quizId,
+          resposta.observacao,
+          resposta.reprovacao,
+          resposta.response, // Passando response
+          resposta.Arquivos // Passando arquivos
+        );
+        setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+      } catch (error) {
+        console.error('Erro ao enviar dados:', error);
+      }
     }
-  }
-};
+  };
 
 
 
@@ -122,7 +145,7 @@ const handleSubmit = async (subItemId: number) => {
                       {/* Select (Drop-down) */}
                       <Text style={styles.label}>Selecione uma opção:</Text>
                       <Picker
-                        selectedValue={formData[subItem.id]?.selected || ''}
+                        selectedValue={formData[subItem.id]?.selected || 'N/OK'} // Mostra a resposta salva para o quizId
                         onValueChange={(value) => handleSelectChange(subItem.id, value)}
                         style={styles.input}
                       >
@@ -131,15 +154,17 @@ const handleSubmit = async (subItemId: number) => {
                         <Picker.Item label="N/A" value="N/A" />
                       </Picker>
 
+
                       {/* Text Area */}
                       <Text style={styles.label}>Comentário:</Text>
                       <TextInput
                         style={styles.textArea}
                         multiline
                         placeholder="Digite um comentário"
-                        value={formData[subItem.id]?.text || ''}
+                        value={formData[subItem.id]?.text || ''} // Preenche com o comentário salvo
                         onChangeText={(value) => handleTextChange(subItem.id, value)}
                       />
+
 
                       {/* Image Uploader */}
                       <ImageUploader onUpload={(image) => handleImageUpload(subItem.id, image)} />
@@ -150,9 +175,10 @@ const handleSubmit = async (subItemId: number) => {
                         <Switch
                           trackColor={{ false: '#ccc', true: colors.primary }}
                           thumbColor={formData[subItem.id]?.approved ? colors.secondary : '#f4f3f4'}
-                          value={formData[subItem.id]?.approved || false}
+                          value={formData[subItem.id]?.approved || false} // Define o estado com base na resposta salva
                           onValueChange={(value) => handleSwitchChange(subItem.id, value)}
                         />
+
                       </View>
 
                       {/* Botão de Enviar */}
@@ -199,7 +225,7 @@ const styles = StyleSheet.create({
   itemTitulo: {
     fontWeight: 'bold',
     fontSize: 20,
-    color: colors.secondary, 
+    color: colors.secondary,
     marginBottom: 10,
   },
   subItemContainer: {
@@ -208,7 +234,7 @@ const styles = StyleSheet.create({
   },
   subItemTexto: {
     fontSize: 16,
-    color: colors.secondary, 
+    color: colors.secondary,
     fontWeight: 'bold',
   },
   label: {

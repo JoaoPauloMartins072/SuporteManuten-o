@@ -22,3 +22,15 @@ export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
     throw new Error('Erro ao buscar as imagens do quiz');
   }
 };
+
+export const fetchSavedResponses = async (orderServiceId: number): Promise<any> => {
+  try {
+    const response = await api.get(`/quizResponse/searchOrderService?orderServiceId=${orderServiceId}`);
+    console.log('Respostas salvas:', response.data); // Log da resposta da API
+    return response.data; // Retorna os dados da resposta
+  } catch (error) {
+    console.error('Erro ao buscar respostas salvas:', error);
+    throw new Error('Erro ao buscar respostas salvas');
+  }
+};
+

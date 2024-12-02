@@ -24,7 +24,7 @@ const LoginScreen = () => {
     try {
       const response = await loginService({ email, password }); // Chama o serviço de login
       // Aqui você pode armazenar o token, se necessário
-      console.log('Token recebido:', response.token);
+      //console.log('Token recebido:', response.token);
       login(); // Atualiza o estado de autenticação
     } catch (error: any) {
       Alert.alert('Erro de Autenticação', error.message);
