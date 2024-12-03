@@ -18,13 +18,17 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     const loadQuizData = async () => {
       setLoading(true);
       try {
-        // Buscar perguntas do quiz
+        // Carrega os dados das perguntas
         const quizData = await fetchQuizImages();
         setQuizItems(quizData.items || []);
 
-        // Buscar respostas do backend
+        // Carrega as respostas do backend
         const savedResponses = await fetchComissionamentoResponses(orderServiceId);
+
+        // Atualiza o formData com as respostas recebidas, garantindo que seja no formato correto
         setFormData(savedResponses);
+
+        console.log('formData inicializado com dados do backend:', savedResponses);
       } catch (error) {
         console.error("Erro ao carregar dados do Comissionamento:", error);
       } finally {
@@ -35,34 +39,44 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     loadQuizData();
   }, [orderServiceId]);
 
-  const handleValueChange = (itemId, key, value) => {
-    setFormData((prevState) => ({
-      ...prevState,
-      [itemId]: {
-        ...(prevState[itemId] || {}),
-        [key]: value,
-      },
+
+
+  const handleValueChange = (itemId: number, value: string) => {
+    console.log(`Picker alterado - itemId: ${itemId}, novo valor: ${value}`);
+
+    setFormData((prevData) => ({
+      ...prevData,
+      [itemId]: value, // Salva diretamente o valor como string
     }));
   };
 
-  const handleSectionSubmit = async (parentId: number) => {
-    const respostas = quizItems
-      .filter((item) => item.idPai === parentId)
-      .map((item) => ({
-        id: item.id,
-        documentacao: formData[item.id]?.documentacao || '',
-        sNet: formData[item.id]?.sNet || '',
-        orderServiceId,
-      }));
 
+  const handleSectionSubmit = async (parentId: number) => {
     try {
-      await enviarRespostasComissionamento(orderServiceId, respostas);
-      console.log('Respostas do Comissionamento enviadas com sucesso');
-      setSubmittedItems((prev) => [...prev, parentId]);
+      // Dados formatados diretamente do formData
+      const dadosFormatados = {
+        ordemServicoId: orderServiceId,
+        ordemAssinada: formData[2] === "OK", // Mapear IDs para os campos
+        checkListPreenchido: formData[4] === "OK",
+        documentoFoto: formData[5] === "OK",
+        instalacaoReportPadrao: formData[3] === "OK",
+        testeFuncionamento: formData[8] === "OK",
+        testeRun: formData[7] === "OK",
+      };
+
+      console.log('Dados formatados para envio:', dadosFormatados);
+
+      // Chamada ao serviço para enviar os dados
+      await enviarRespostasComissionamento(orderServiceId, dadosFormatados);
+
+      console.log('Respostas enviadas com sucesso!');
+      setSubmittedItems((prev) => [...prev, parentId]); // Marca a seção como enviada
     } catch (error) {
       console.error('Erro ao enviar respostas do Comissionamento:', error);
     }
   };
+
+
 
   if (loading) return <Text>Carregando...</Text>;
 
@@ -79,19 +93,19 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           </TouchableOpacity>
         </View>
         {quizItems.filter(item => item.idPai === 1).map((item) => (
-          <View key={item.id} style={styles.item}>
+          <View key={item.id}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
             <Picker
-              selectedValue={formData[item.id]?.documentacao || ''}
-              onValueChange={(itemValue) =>
-                handleValueChange(item.id, 'documentacao', itemValue)
-              }
+              selectedValue={formData[item.id] || ''} // Usa '' se não houver valor, mostrando "Selecione..."
+              onValueChange={(itemValue) => handleValueChange(item.id, itemValue)} // Atualiza o valor diretamente
               style={styles.input}
             >
               <Picker.Item label="Selecione..." value="" />
               <Picker.Item label="N/OK" value="N/OK" />
               <Picker.Item label="OK" value="OK" />
             </Picker>
+
+
           </View>
         ))}
       </View>
@@ -105,19 +119,21 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           </TouchableOpacity>
         </View>
         {quizItems.filter(item => item.idPai === 6).map((item) => (
-          <View key={item.id} style={styles.item}>
+          <View key={item.id}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
             <Picker
-              selectedValue={formData[item.id]?.sNet || ''}
-              onValueChange={(itemValue) =>
-                handleValueChange(item.id, 'sNet', itemValue)
-              }
+              selectedValue={formData[item.id] || ''} // Usa '' se não houver valor, mostrando "Selecione..."
+              onValueChange={(itemValue) => handleValueChange(item.id, itemValue)} // Atualiza o valor diretamente
               style={styles.input}
             >
               <Picker.Item label="Selecione..." value="" />
               <Picker.Item label="N/OK" value="N/OK" />
               <Picker.Item label="OK" value="OK" />
             </Picker>
+
+
+
+
           </View>
         ))}
         <View style={styles.submitButtonContainer}>

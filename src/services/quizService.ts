@@ -34,3 +34,18 @@ export const fetchSavedResponses = async (orderServiceId: number): Promise<any> 
   }
 };
 
+export const fetchQuizImageUrl = async (imageId: string): Promise<string> => {
+  try {
+    const response = await api.get(`/storage/image/${imageId}`, { responseType: 'blob' });
+    if (response.status !== 200) {
+      throw new Error(`Erro ao buscar imagem com ID: ${imageId}`);
+    }
+    //console.log(`Blob recebido para imageId ${imageId}:`, response.data); // Adicione este console log
+    const imageUrl = URL.createObjectURL(response.data);
+    //console.log(`URL gerada para imageId ${imageId}:`, imageUrl); // Adicione este console log
+    return imageUrl;
+  } catch (error) {
+    console.error(`Erro ao buscar imagem com ID: ${imageId}`, error);
+    throw new Error('Erro ao buscar a imagem');
+  }
+};

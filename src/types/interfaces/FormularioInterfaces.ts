@@ -19,3 +19,18 @@ export interface PerguntaImagem {
 
 }
 
+export interface QuizResponse{
+    orderServiceId:number;
+    quizId:number;
+    resposta: string;
+    reprovacao: boolean;
+    observacao: string;
+    imagens: QuizResponseImage[];
+  }
+  
+  export interface QuizResponseImage {
+    id: string ;
+    url: string;
+    fileName: string;
+  }
+  

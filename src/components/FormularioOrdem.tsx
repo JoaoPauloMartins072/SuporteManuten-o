@@ -4,8 +4,8 @@ import { Picker } from '@react-native-picker/picker';
 import { colors } from '../../assets/theme';
 import { submitQuizResponse } from '../services/quizResponseService';
 import ImageUploader from './ImageUploader';
-import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem } from '../types/interfaces/FormularioInterfaces';
-import { fetchQuizData, fetchSavedResponses } from '../services/quizService';
+import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
+import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
 
 
 
@@ -13,38 +13,42 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   const [resultado, setResultado] = useState<QuizApiResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob }>>({});
+  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
+  const [renderedImages, setRenderedImages] = useState<Record<number, string>>({}); // Armazena URLs das imagens
+
 
   useEffect(() => {
     const loadFormData = async () => {
       setLoading(true);
       try {
-        // Buscar perguntas
         const quizData = await fetchQuizData();
         setResultado(quizData || { items: [], resultado: '' });
-  
-        // Tentar carregar respostas salvas
-        try {
-          const savedResponses = await fetchSavedResponses(orderServiceId);
-  
-          // Mapear respostas salvas para preencher o formData pelo quizId
-          const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
-            acc[response.quizId] = {
-              text: response.observacao || '',
-              selected: response.resposta || 'N/OK',
-              approved: response.reprovacao || false,
-            };
-            return acc;
-          }, {}) || {};
-  
-          setFormData(initialFormData);
-        } catch (error) {
-          console.warn('Nenhuma resposta salva encontrada ou erro ao buscar:', error);
-          // Mesmo que falhe ao carregar respostas, perguntas serão exibidas
-          setFormData({});
+
+        const savedResponses = await fetchSavedResponses(orderServiceId);
+
+        const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
+          acc[response.quizId] = {
+            text: response.observacao || '',
+            selected: response.resposta || 'N/OK',
+            approved: response.reprovacao || false,
+            imagens: response.imagens || [],
+          };
+          return acc;
+        }, {}) || {};
+
+        // Pré-carregar URLs das imagens
+        for (const response of savedResponses) {
+          if (response.imagens && response.imagens.length > 0) {
+            for (const image of response.imagens) {
+              //console.log(`Carregando imagem antecipadamente para imageId: ${image.id}`);
+              await fetchImage(image.id); // Precarrega URLs das imagens
+            }
+          }
         }
+
+        setFormData(initialFormData);
       } catch (err) {
         console.error('Erro ao carregar perguntas:', err);
         setError('Erro ao carregar perguntas do formulário.');
@@ -52,10 +56,11 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         setLoading(false);
       }
     };
-  
+
+
     loadFormData();
   }, [orderServiceId]);
-  
+
 
 
   const handleSwitchChange = (id: number, value: boolean) => {
@@ -80,13 +85,23 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   };
 
   const handleImageUpload = (id: number, imageFile: File | Blob) => {
-    console.log(`Imagem recebida para ID ${id}:`, imageFile);
+    //console.log(`Imagem recebida para ID ${id}:`, imageFile);
     setPerguntaImagens((prevPerguntaImagens) => [
       ...prevPerguntaImagens,
       { idPergunta: id, imagem: imageFile }
     ]);
   };
 
+  const fetchImage = async (imageId: string) => {
+    try {
+      //console.log(`Iniciando busca de imagem para imageId ${imageId}`);
+      const imageUrl = await fetchQuizImageUrl(imageId);
+      //console.log(`Atualizando estado de renderedImages para imageId ${imageId}`);
+      setRenderedImages((prev) => ({ ...prev, [imageId]: imageUrl })); // Certifique-se de usar a chave correta
+    } catch (error) {
+      console.error(`Erro ao buscar imagem com ID ${imageId}:`, error);
+    }
+  };
 
 
   const handleSubmit = async (subItemId: number) => {
@@ -105,7 +120,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         observacao: formData[itemToSubmit.id]?.text || '',
       };
 
-      console.log('Respostas a serem enviadas:', resposta);
+      //console.log('Respostas a serem enviadas:', resposta);
       try {
         await submitQuizResponse(
           resposta.orderServiceId,
@@ -125,7 +140,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
   if (loading) return <Text>Carregando dados...</Text>;
   if (!resultado || !resultado.items) return <Text>Erro ao carregar perguntas.</Text>;
-  
+
 
   return (
     <View style={styles.container}>
@@ -144,6 +159,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                   .map((subItem) => (
                     <View key={subItem.id} style={styles.subItemContainer}>
                       <Text style={styles.subItemTexto}>{subItem.pergunta}</Text>
+
 
                       {/* Select (Drop-down) */}
                       <Text style={styles.label}>Selecione uma opção:</Text>
@@ -167,7 +183,30 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                         value={formData[subItem.id]?.text || ''} // Preenche com o comentário salvo
                         onChangeText={(value) => handleTextChange(subItem.id, value)}
                       />
+                      {/* Campo para renderizar imagens associadas */}
+                      {formData[subItem.id]?.imagens && formData[subItem.id]?.imagens.length > 0 && (
+                        <View style={styles.imageContainer}>
+                          {formData[subItem.id]?.imagens.map((image) => {
+                            const imageUrl = renderedImages[image.id];
+                            //console.log(`Tentando renderizar imagem para imageId ${image.id}:`, imageUrl);
 
+                            if (!imageUrl) {
+                              console.warn(`URL não encontrada para imageId ${image.id}`);
+                              return null; // Não renderiza o componente até que a URL esteja disponível
+                            }
+
+                            return (
+                              <Image
+                                key={image.id}
+                                source={{ uri: imageUrl }}
+                                style={styles.image}
+                              />
+                            );
+                          })}
+
+
+                        </View>
+                      )}
 
                       {/* Image Uploader */}
                       <ImageUploader onUpload={(image) => handleImageUpload(subItem.id, image)} />
@@ -279,6 +318,18 @@ const styles = StyleSheet.create({
   enviadoText: {
     color: '#4caf50', // Texto verde para sucesso
     fontWeight: 'bold',
+  },
+  imageContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: 10,
+  },
+  image: {
+    width: 100,
+    height: 100,
+    marginRight: 10,
+    marginBottom: 10,
+    borderRadius: 5,
   },
 });
 
