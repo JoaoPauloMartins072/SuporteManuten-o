@@ -17,7 +17,7 @@ interface LoginResponse {
 // Serviço para autenticação
 export const loginService = async (credentials: LoginRequest): Promise<LoginResponse> => {
   try {
-    const response = await api.post<LoginResponse>('auth/authenticate', credentials);
+    const response = await api.post<LoginResponse>('auth/authenticate/tecnico', credentials);
     return response.data; // Retorna os dados da resposta (token e usuário)
   } catch (error: any) {
     // Trata erros e retorna uma mensagem apropriada
