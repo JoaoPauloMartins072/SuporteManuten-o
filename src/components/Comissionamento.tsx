@@ -42,7 +42,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
 
 
   const handleValueChange = (itemId: number, value: string) => {
-    console.log(`Picker alterado - itemId: ${itemId}, novo valor: ${value}`);
+    //console.log(`Picker alterado - itemId: ${itemId}, novo valor: ${value}`);
 
     setFormData((prevData) => ({
       ...prevData,
@@ -50,6 +50,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     }));
   };
 
+  
 
   const handleSectionSubmit = async (parentId: number) => {
     try {
@@ -64,7 +65,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         testeRun: formData[7] === "OK",
       };
 
-      console.log('Dados formatados para envio:', dadosFormatados);
+      //console.log('Dados formatados para envio:', dadosFormatados);
 
       // Chamada ao serviço para enviar os dados
       await enviarRespostasComissionamento(orderServiceId, dadosFormatados);

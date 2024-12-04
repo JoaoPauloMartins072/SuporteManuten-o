@@ -5,7 +5,7 @@ import { colors } from '../../assets/theme';
 import ImageUploader from './ImageUploader';
 import { TextInput } from 'react-native-gesture-handler';
 import { ProcedimentoProps } from '../types/interfaces/ProcedimentoInterfaces';
-import { enviarRespostasQuiz } from '../services/responseService';
+import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { fetchQuizImages } from '../services/quizService';
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
@@ -20,10 +20,24 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             try {
                 const data = await fetchQuizImages();
                 setQuizItems(data.items);
-                const savedData = JSON.parse(localStorage.getItem('formData'));
-                if (savedData) {
-                    setFormData(savedData);
+
+                // Buscar respostas previamente enviadas
+                const responses = await fetchQuizResponsesProcedimento(orderServiceId);
+                console.log("Respostas do backend:", responses);
+
+
+                if (responses) {
+                    const formattedResponses = responses.reduce((acc, response) => {
+                        acc[response.quizReportId] = {
+                            comentario: response.observacao
+                        };
+                        return acc;
+                    }, {});
+                
+                    setFormData(formattedResponses);
+                    console.log("Estado formData atualizado:", formattedResponses);
                 }
+                
             } catch (error) {
                 console.error('Erro ao buscar dados do quiz:', error);
             } finally {
@@ -32,7 +46,9 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         };
 
         loadQuizData();
-    }, []);
+    }, [orderServiceId]);
+
+
 
     const handleSectionSubmit = (parentId: number) => {
         const respostas = quizItems
@@ -41,9 +57,9 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 orderServiceId: orderServiceId,
                 QuizReportId: item.id,
                 observacao: formData[item.id]?.comentario || null,
-                Arquivos: formData[item.id]?.imagem ? 
-                          (Array.isArray(formData[item.id].imagem) ? formData[item.id].imagem : [formData[item.id].imagem]) 
-                          : [], // Garante que Arquivos é um array ou vazio
+                Arquivos: formData[item.id]?.imagem ?
+                    (Array.isArray(formData[item.id].imagem) ? formData[item.id].imagem : [formData[item.id].imagem])
+                    : [], // Garante que Arquivos é um array ou vazio
             }));
 
         console.log('Respostas a serem enviadas:', respostas);
@@ -104,8 +120,9 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         ...prevState,
                         [item.id]: { ...prevState[item.id], comentario: text },
                     }))}
-                    value={formData[item.id]?.comentario}
+                    value={formData[item.id]?.comentario || ''} // Garante que o valor seja uma string, não undefined
                 />
+
                 <ImageUploader onUpload={(image) => handleImageUpload(item.id, image)} />
             </View>
         ));
@@ -186,13 +203,13 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     enviado: {
-        backgroundColor: '#d9ffd9', 
+        backgroundColor: '#d9ffd9',
         padding: 10,
         borderRadius: 5,
         marginTop: 10,
     },
     enviadoText: {
-        color: '#4caf50', 
+        color: '#4caf50',
         fontWeight: 'bold',
     },
 });

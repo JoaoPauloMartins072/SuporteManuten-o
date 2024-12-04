@@ -1,20 +1,15 @@
+
 //Referente ao comissionamento
 import api from './api';
 
 export const enviarRespostasComissionamento = async (ordemServicoId: number, dados: any): Promise<void> => {
   try {
-    console.log("Enviando dados para o backend:", dados);
     const response = await api.post('/orderServiceResponse/create', dados);
-    console.log('Respostas enviadas com sucesso:', response.data);
   } catch (error) {
     console.error('Erro ao enviar respostas:', error);
     throw error;
   }
 };
-
-
-
-
 
 export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any[]): Promise<void> => {
   try {
@@ -28,13 +23,11 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
         formData.append(`Arquivos`, arquivo, `image${index}.jpg`);
       });
 
-      const response = await api.post('/quizReportResponses/create', formData, {
+      await api.post('/quizReportResponses/create', formData, {
         headers: {
           'Content-Type': 'multipart/form-data'
         }
       });
-
-      console.log('Resposta para QuizReportId', resposta.QuizReportId, ':', response.data);
     }
   } catch (error) {
     console.error('Erro ao enviar respostas:', error);
@@ -45,6 +38,7 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
 export const fetchQuizReportResponses = async (orderServiceId: number) => {
   try {
     const response = await api.get(`/quizReportResponses/${orderServiceId}`);
+    console.log("dados:", response.data)
     return response.data; // Certifique-se de que o backend retorna as respostas no formato correto
   } catch (error) {
     console.error('Erro ao buscar respostas:', error);
@@ -52,14 +46,27 @@ export const fetchQuizReportResponses = async (orderServiceId: number) => {
   }
 };
 
+export const fetchQuizResponsesProcedimento = async (orderServiceId) => {
+  try {
+      // Mudança para GET e usando como query parameter
+      const response = await api.get(`/quizReportResponses`, {
+          params: {
+              orderServiceId: orderServiceId,
+          }
+      });
+
+      return response.data;
+  } catch (error) {
+      console.error('Erro ao buscar respostas do quiz:', error);
+      throw error;
+  }
+};
 
 
 export const fetchComissionamentoResponses = async (orderServiceId: number): Promise<any> => {
   try {
     const response = await api.get(`/orderServiceResponse/${orderServiceId}`);
     const data = response.data;
-
-    console.log("Dados recebidos do backend:", data);
 
     // Transformar os dados recebidos no formato necessário para os pickers, ignorando os campos que são títulos (1 e 6)
     return {
@@ -75,3 +82,5 @@ export const fetchComissionamentoResponses = async (orderServiceId: number): Pro
     throw new Error("Erro ao buscar respostas do Comissionamento");
   }
 };
+
+
