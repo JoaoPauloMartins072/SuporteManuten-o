@@ -3,8 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { NavigationProp, useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../types/NavigationTypes';
-import { OrdemDeServicoApiResponse, OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
-import { fetchUsers } from '../services/orderService';
+import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
+import { fetchSchedule, fetchAllOrderDetails } from '../services/orderService';
 
 const OsAgendados: React.FC = () => {
   const [ordens, setOrdensDeServico] = useState<OrdemDeServico[]>([]);
@@ -14,18 +14,36 @@ const OsAgendados: React.FC = () => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
   useEffect(() => {
-    const loadUsers = async () => {
+    const loadOrders = async () => {
       try {
-        const response: OrdemDeServicoApiResponse = await fetchUsers();
-        const { items } = response;
-        setOrdensDeServico(items);
+        //console.log("🚀 Iniciando carregamento das ordens de serviço...");
+        setLoading(true);
+
+        //console.log("📋 Chamando fetchSchedule para obter IDs das ordens...");
+        const ordemIds = await fetchSchedule();
+        //console.log("📋 Ordem IDs recebidos (validados):", ordemIds);
+
+        if (ordemIds.length === 0) {
+          console.warn("⚠️ Nenhum ID de ordem encontrado.");
+          setOrdensDeServico([]);
+          return;
+        }
+
+        //console.log("🔍 Buscando detalhes de todas as ordens...");
+        const ordemDetails = await fetchAllOrderDetails(ordemIds);
+        //console.log("✅ Detalhes das ordens carregados:", ordemDetails);
+
+        setOrdensDeServico(ordemDetails);
       } catch (err) {
+        console.error("❌ Erro ao carregar ordens de serviço:", err);
         setError('Erro ao carregar ordens de serviço');
       } finally {
         setLoading(false);
+        //console.log("📌 Finalizado o carregamento das ordens.");
       }
     };
-    loadUsers();
+
+    loadOrders();
   }, []);
 
   const renderItem = ({ item }: { item: OrdemDeServico }) => (
@@ -37,11 +55,11 @@ const OsAgendados: React.FC = () => {
       <Text style={styles.cardText}>Protocolo: {item.protocolo}</Text>
       <Text style={styles.cardText}>Status: {item.status}</Text>
       <Text style={styles.cardText}>Nome do Cliente: {item.nomeCliente}</Text>
-      <Text style={styles.cardText}>Endereço: {item.endereco}</Text>
+      <Text style={styles.cardText}>Endereço: {item.logradouro}, {item.bairro}, {item.cidade}</Text>
     </TouchableOpacity>
   );
 
-  if (loading) return <Text>Carregando detalhes...</Text>;
+  if (loading) return <Text>Carregando ordens de serviço...</Text>;
   if (error) return <Text>{error}</Text>;
 
   return (

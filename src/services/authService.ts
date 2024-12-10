@@ -18,6 +18,10 @@ interface LoginResponse {
 export const loginService = async (credentials: LoginRequest): Promise<LoginResponse> => {
   try {
     const response = await api.post<LoginResponse>('auth/authenticate/tecnico', credentials);
+
+    // Salva o token no localStorage (ou sessionStorage)
+    localStorage.setItem('token', response.data.token);
+
     return response.data; // Retorna os dados da resposta (token e usuário)
   } catch (error: any) {
     // Trata erros e retorna uma mensagem apropriada

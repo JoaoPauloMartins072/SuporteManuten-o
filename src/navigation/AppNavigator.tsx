@@ -8,14 +8,13 @@ import SettingsScreen from '../screens/SettingsScreen';
 import OsAgendados from '../screens/OsAgendados';
 import DetalheOrdem from '../screens/DetalheOrdem';
 import LoginScreen from '../screens/LoginScreen';
-import { AuthProvider, useAuth } from '../context/AuthContext';
-import { NavigationContainer } from '@react-navigation/native';
-import { RootStackParamList } from '../types/interfaces/RootStackParamList';
+import { useAuth } from '../context/AuthContext';
 import LogoutScreen from '../screens/LogoutScreen';
+import { RootStackParamList } from '../types/interfaces/RootStackParamList';
 
-
-const Stack = createStackNavigator<RootStackParamList>(); // Tipando o Stack Navigator
+const Stack = createStackNavigator<RootStackParamList>();
 const Drawer = createDrawerNavigator();
+
 function MainStack() {
   return (
     <Stack.Navigator
@@ -83,13 +82,15 @@ function DrawerNavigator() {
 }
 
 export default function AppNavigator() {
-  // Comentar a lógica de autenticação temporariamente
-  // const { isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      {/* Carrega diretamente o DrawerNavigator */}
-      <Stack.Screen name="MainApp" component={DrawerNavigator} />
+      {isAuthenticated ? (
+        <Stack.Screen name="MainApp" component={DrawerNavigator} />
+      ) : (
+        <Stack.Screen name="Login" component={LoginScreen} />
+      )}
     </Stack.Navigator>
   );
 }

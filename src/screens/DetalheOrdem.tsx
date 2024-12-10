@@ -55,12 +55,12 @@ const DetalheOrdem: React.FC = () => {
             <Text style={styles.text}>Protocolo: {ordem.protocolo}</Text>
             <Text style={styles.text}>Status: {ordem.status}</Text>
             <Text style={styles.text}>Nome do Cliente: {ordem.nomeCliente}</Text>
-            <Text style={styles.text}>Endereço: {ordem.endereco}</Text>
+            <Text style={styles.text}>Endereço: {ordem.logradouro}, {ordem.bairro}, {ordem.cidade}</Text>
             <Text style={styles.text}>Cidade: {ordem.cidade}, {ordem.uf}</Text>
           </View>
-{/* 
+
           <FormularioOrdem orderServiceId={ordem.id} />
-          <Comissionamento orderServiceId={ordem.id} /> */}
+          <Comissionamento orderServiceId={ordem.id} />
           <Procedimento orderServiceId={ordem.id} />
         </>
       ) : (

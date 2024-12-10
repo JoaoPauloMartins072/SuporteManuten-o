@@ -26,7 +26,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 const responses = await fetchQuizResponsesProcedimento(orderServiceId);
                 console.log("Respostas do backend:", responses);
 
-
                 if (responses) {
                     const formattedResponses = responses.reduce((acc, response) => {
                         acc[response.quizReportId] = {
@@ -36,6 +35,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         return acc;
                     }, {});
 
+                    // Pré-carregar URLs das imagens
                     for (const response of responses) {
                         if (response.imagens && response.imagens.length > 0) {
                             for (const image of response.imagens) {
@@ -64,7 +64,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     }, [orderServiceId]);
 
 
-
     const handleSectionSubmit = (parentId: number) => {
         const respostas = quizItems
             .filter(item => item.idPai === parentId)
@@ -72,8 +71,8 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 orderServiceId: orderServiceId,
                 QuizReportId: item.id,
                 observacao: formData[item.id]?.comentario || null,
-                Arquivos: formData[item.id]?.imagem ?
-                    (Array.isArray(formData[item.id].imagem) ? formData[item.id].imagem : [formData[item.id].imagem])
+                Arquivos: formData[item.id]?.imagens ?
+                    (Array.isArray(formData[item.id].imagens) ? formData[item.id].imagens.map(img => img.file) : [formData[item.id].imagens.file])
                     : [], // Garante que Arquivos é um array ou vazio
             }));
 
@@ -111,21 +110,24 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         }, 2000);
     };
 
+
     const handleImageUpload = (itemId: number, imageFile: File | Blob) => {
         setFormData((prevState) => ({
             ...prevState,
             [itemId]: {
                 ...prevState[itemId],
-                imagens: [...(prevState[itemId]?.imagens || []), { id: Date.now().toString(), file: imageFile }] // Adiciona a nova imagem como um objeto com id único
-            }
+                imagens: [
+                    ...(prevState[itemId]?.imagens || []),
+                    { id: Date.now().toString(), file: imageFile },
+                ],
+            },
         }));
     };
-    
 
     const renderItems = (parentId: number) => {
         const parentItems = quizItems.filter(item => item.idPai === parentId);
         if (parentItems.length === 0) return null;
-    
+
         return parentItems.map((item) => (
             <View key={item.id} style={styles.item}>
                 <Text style={styles.subtitle}>{item.pergunta}</Text>
@@ -138,7 +140,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                     }))}
                     value={formData[item.id]?.comentario || ''} // Garante que o valor seja uma string, não undefined
                 />
-    
+
                 {/* Renderizar Imagens Existentes */}
                 {formData[item.id]?.imagens && formData[item.id]?.imagens.length > 0 && (
                     <View style={styles.imageContainer}>
@@ -158,16 +160,14 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         })}
                     </View>
                 )}
-    
+
                 {/* Image Uploader para novas imagens */}
                 <ImageUploader
                     onUpload={(image) => handleImageUpload(item.id, image)}
-                    existingImages={formData[item.id]?.imagens || []} // Passa as imagens já existentes
                 />
             </View>
         ));
     };
-    
 
     return (
         <View style={styles.itemContainer}>
@@ -257,14 +257,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         flexWrap: 'wrap',
         marginBottom: 10,
-      },
-      image: {
+    },
+    image: {
         width: 100,
         height: 100,
         marginRight: 10,
         marginBottom: 10,
         borderRadius: 5,
-      },
+    },
 });
 
 export default Procedimento;
