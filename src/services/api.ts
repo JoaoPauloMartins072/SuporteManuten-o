@@ -1,8 +1,16 @@
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Obtenha o token do localStorage (ou de outro local, como sessionStorage)
-const token = localStorage.getItem('token');
-
+// Função para obter o token do AsyncStorage
+const getToken = async () => {
+  try {
+    const token = await AsyncStorage.getItem('token');
+    return token;
+  } catch (error) {
+    console.error('Erro ao obter token do AsyncStorage:', error);
+    return null;
+  }
+};
 // Crie a instância do Axios
 const api = axios.create({
   // baseURL: `https://localhost:7210/api/`, // URL base da sua API para desenvolvimento local
@@ -16,8 +24,8 @@ const api = axios.create({
 
 // Interceptor de requisição para incluir o token Bearer
 api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
+  async (config) => {
+    const token = await getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -29,13 +37,14 @@ api.interceptors.request.use(
 );
 
 
+
 // Interceptor de resposta para tratar erros de autenticação (401 Unauthorized)
 api.interceptors.response.use(
   (response) => response, // Retorna a resposta normalmente se não houver erro
   (error) => {
     if (error.response && error.response.status === 401) {
       console.error('Token inválido ou expirado. Redirecionando para o login...');
-      // Redirecionar para a página de login ou mostrar uma mensagem
+      // Redirecionar para a página de login
       window.location.href = '/login'; // Ajuste conforme a rota da sua página de login
     }
     return Promise.reject(error);

@@ -7,6 +7,8 @@ import { TextInput } from 'react-native-gesture-handler';
 import { ProcedimentoProps } from '../types/interfaces/ProcedimentoInterfaces';
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { fetchQuizImages, fetchQuizImageUrl } from '../services/quizService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     const [quizItems, setQuizItems] = useState([]);
@@ -88,27 +90,31 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             });
     };
 
-    const handleSave = (parentId: number) => {
-        const savedData = {
+    const handleSave = async (parentId: number) => {
+        try {
+          const savedData = {
             ...formData,
             ...quizItems
-                .filter(item => item.idPai === parentId)
-                .reduce((acc, item) => ({
-                    ...acc,
-                    [item.id]: {
-                        comentario: formData[item.id]?.comentario || '',
-                    },
-                }), {}),
-        };
-
-        localStorage.setItem('formData', JSON.stringify(savedData));
-        setFormData(savedData);
-        setSaveStatus((prev) => ({ ...prev, [parentId]: true }));
-
-        setTimeout(() => {
+              .filter(item => item.idPai === parentId)
+              .reduce((acc, item) => ({
+                ...acc,
+                [item.id]: {
+                  comentario: formData[item.id]?.comentario || '',
+                },
+              }), {}),
+          };
+      
+          await AsyncStorage.setItem('formData', JSON.stringify(savedData));
+          setFormData(savedData);
+          setSaveStatus((prev) => ({ ...prev, [parentId]: true }));
+      
+          setTimeout(() => {
             setSaveStatus((prev) => ({ ...prev, [parentId]: false }));
-        }, 2000);
-    };
+          }, 2000);
+        } catch (error) {
+          console.error('Erro ao salvar no AsyncStorage:', error);
+        }
+      };
 
 
     const handleImageUpload = (itemId: number, imageFile: File | Blob) => {
