@@ -54,7 +54,7 @@
       ]
     ],
     "experiments": {
-      "newArchEnabled": true
-    }
+    },
+    "newArchEnabled": true
   }
 }
