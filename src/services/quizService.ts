@@ -1,6 +1,8 @@
 
 import { QuizApiResponse } from '../types/interfaces/FormularioInterfaces';
 import { QuizImagesResponse } from '../types/interfaces/ProcedimentoInterfaces';
+import * as FileSystem from 'expo-file-system';
+
 import api from './api';
 
 export const fetchQuizData = async (): Promise<QuizApiResponse> => {
@@ -38,16 +40,33 @@ export const fetchSavedResponses = async (orderServiceId: number): Promise<any> 
 
 export const fetchQuizImageUrl = async (imageId: string): Promise<string> => {
   try {
+    // Faz a requisição para obter o blob
     const response = await api.get(`/storage/image/${imageId}`, { responseType: 'blob' });
     if (response.status !== 200) {
       throw new Error(`Erro ao buscar imagem com ID: ${imageId}`);
     }
-    //console.log(`Blob recebido para imageId ${imageId}:`, response.data); // Adicione este console log
-    const imageUrl = URL.createObjectURL(response.data);
-    //console.log(`URL gerada para imageId ${imageId}:`, imageUrl); // Adicione este console log
-    return imageUrl;
+
+    const blob = response.data;
+
+    // Converte o blob em Base64
+    const reader = new FileReader();
+    reader.readAsDataURL(blob);
+
+    const base64Image: string = await new Promise((resolve, reject) => {
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = (err) => reject(err);
+    });
+
+    // Salva o arquivo localmente
+    const fileUri = `${FileSystem.documentDirectory}${imageId}.jpg`;
+    await FileSystem.writeAsStringAsync(fileUri, base64Image.split(',')[1], {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+
+    console.log(`Imagem salva localmente em: ${fileUri}`);
+    return fileUri; // Retorna o caminho do arquivo salvo
   } catch (error) {
-    console.error(`Erro ao buscar imagem com ID: ${imageId}`, error);
+    console.error(`Erro ao buscar ou salvar a imagem com ID: ${imageId}`, error);
     throw new Error('Erro ao buscar a imagem');
   }
 };

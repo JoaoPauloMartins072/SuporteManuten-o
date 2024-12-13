@@ -9,8 +9,8 @@ const { width, height } = Dimensions.get('window');
 
 const LoginScreen = () => {
   const { login } = useAuth(); // Obtém o método login do contexto
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('joao.paulo@ibasolutions.com.br'); //remover dados 
+  const [password, setPassword] = useState('Iba@2025');  //remover dados 
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async () => {
@@ -24,7 +24,7 @@ const LoginScreen = () => {
     try {
       const response = await loginService({ email, password }); // Chama o serviço de login
       // Aqui você pode armazenar o token, se necessário
-      console.log('Token recebido:', response.token);
+      //console.log('Token recebido:', response.token);
       login(); // Atualiza o estado de autenticação
     } catch (error: any) {
       Alert.alert('Erro de Autenticação', error.message);

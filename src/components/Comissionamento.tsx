@@ -28,7 +28,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         // Atualiza o formData com as respostas recebidas, garantindo que seja no formato correto
         setFormData(savedResponses);
 
-        console.log('formData inicializado com dados do backend:', savedResponses);
+        //console.log('formData inicializado com dados do backend:', savedResponses);
       } catch (error) {
         console.error("Erro ao carregar dados do Comissionamento:", error);
       } finally {

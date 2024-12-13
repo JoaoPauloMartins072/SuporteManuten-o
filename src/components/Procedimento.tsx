@@ -26,7 +26,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
                 // Buscar respostas previamente enviadas
                 const responses = await fetchQuizResponsesProcedimento(orderServiceId);
-                console.log("Respostas do backend:", responses);
+                //console.log("Respostas do backend:", responses);
 
                 if (responses) {
                     const formattedResponses = responses.reduce((acc, response) => {
@@ -52,7 +52,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                     }
 
                     setFormData(formattedResponses);
-                    console.log("Estado formData atualizado:", formattedResponses);
+                    //console.log("Estado formData atualizado:", formattedResponses);
                 }
 
             } catch (error) {
@@ -66,29 +66,40 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     }, [orderServiceId]);
 
 
-    const handleSectionSubmit = (parentId: number) => {
-        const respostas = quizItems
-            .filter(item => item.idPai === parentId)
-            .map((item) => ({
-                orderServiceId: orderServiceId,
-                QuizReportId: item.id,
-                observacao: formData[item.id]?.comentario || null,
-                Arquivos: formData[item.id]?.imagens ?
-                    (Array.isArray(formData[item.id].imagens) ? formData[item.id].imagens.map(img => img.file) : [formData[item.id].imagens.file])
-                    : [], // Garante que Arquivos é um array ou vazio
-            }));
-
-        console.log('Respostas a serem enviadas:', respostas);
-
-        enviarRespostasQuiz(orderServiceId, respostas)
-            .then(() => {
-                console.log('Respostas enviadas com sucesso');
-                setSubmittedItems((prev) => [...prev, parentId]); // Atualiza o estado para indicar que foi enviado
-            })
-            .catch((error) => {
-                console.error('Erro ao enviar respostas:', error);
-            });
+    const handleSectionSubmit = async (parentId: number) => {
+        try {
+            const respostas = quizItems
+                .filter(item => item.idPai === parentId)
+                .map((item) => {
+                    const imagens = formData[item.id]?.imagens || [];
+                    const arquivosValidos = imagens.map((img) => {
+                        if (img.file instanceof Blob || img.file instanceof File) {
+                            return img.file; // Certifica-se de que são Blobs ou Files
+                        } else {
+                            console.warn(`Imagem inválida no item ${item.id}`);
+                            throw new Error('Imagem enviada não é do tipo Blob ou File.');
+                        }
+                    });
+    
+                    return {
+                        orderServiceId: orderServiceId,
+                        QuizReportId: item.id,
+                        observacao: formData[item.id]?.comentario || null,
+                        Arquivos: arquivosValidos, // Inclui apenas arquivos válidos
+                    };
+                });
+    
+            // Verifica o conteúdo das respostas antes de enviar
+            console.log('Respostas preparadas para envio:', respostas);
+    
+            await enviarRespostasQuiz(orderServiceId, respostas);
+            console.log('Respostas enviadas com sucesso');
+            setSubmittedItems((prev) => [...prev, parentId]); // Atualiza o estado para indicar que foi enviado
+        } catch (error) {
+            console.error('Erro ao enviar respostas:', error);
+        }
     };
+    
 
     const handleSave = async (parentId: number) => {
         try {
