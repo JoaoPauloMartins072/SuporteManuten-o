@@ -16,48 +16,53 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
-  const [renderedImages, setRenderedImages] = useState<Record<number, string>>({}); // Armazena URLs das imagens
 
+  const loadFormData = async () => {
+    setLoading(true);
+    try {
+      const quizData = await fetchQuizData();
+      setResultado(quizData || { items: [], resultado: '' });
 
-  useEffect(() => {
-    const loadFormData = async () => {
-      setLoading(true);
-      try {
-        const quizData = await fetchQuizData();
-        setResultado(quizData || { items: [], resultado: '' });
+      const savedResponses = await fetchSavedResponses(orderServiceId);
 
-        const savedResponses = await fetchSavedResponses(orderServiceId);
+      const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
+        acc[response.quizId] = {
+          text: response.observacao || '',
+          selected: response.resposta || 'N/OK',
+          approved: response.reprovacao || false,
+          imagens: response.imagens || [],
+        };
+        return acc;
+      }, {}) || {};
 
-        const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
-          acc[response.quizId] = {
-            text: response.observacao || '',
-            selected: response.resposta || 'N/OK',
-            approved: response.reprovacao || false,
-            imagens: response.imagens || [],
-          };
-          return acc;
-        }, {}) || {};
+      const perguntasImagensQuiz: PerguntaImagem[] = []
+      // Pré-carregar URLs das imagens
+      for (const response of savedResponses) {
+        if (response.imagens && response.imagens.length > 0) {
+          for (const image of response.imagens) {
+            //console.log(`Carregando imagem antecipadamente para imageId: ${image.id}`);
+            const imagemUrl = await fetchImage(image.id); // Precarrega URLs das imagens
 
-        // Pré-carregar URLs das imagens
-        for (const response of savedResponses) {
-          if (response.imagens && response.imagens.length > 0) {
-            for (const image of response.imagens) {
-              //console.log(`Carregando imagem antecipadamente para imageId: ${image.id}`);
-              await fetchImage(image.id); // Precarrega URLs das imagens
-            }
+            perguntasImagensQuiz.push({
+              idPergunta: response.quizId,
+              imagem: image,
+              imagemUri: imagemUrl
+            });
           }
         }
-
-        setFormData(initialFormData);
-      } catch (err) {
-        console.error('Erro ao carregar perguntas:', err);
-        setError('Erro ao carregar perguntas do formulário.');
-      } finally {
-        setLoading(false);
       }
-    };
 
+      setPerguntaImagens(perguntasImagensQuiz);
+      setFormData(initialFormData);
+    } catch (err) {
+      console.error('Erro ao carregar perguntas:', err);
+      setError('Erro ao carregar perguntas do formulário.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
+  useEffect(() => {
     loadFormData();
   }, [orderServiceId]);
 
@@ -96,8 +101,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     try {
       //console.log(`Iniciando busca de imagem para imageId ${imageId}`);
       const imageUrl = await fetchQuizImageUrl(imageId);
-      //console.log(`Atualizando estado de renderedImages para imageId ${imageId}`);
-      setRenderedImages((prev) => ({ ...prev, [imageId]: imageUrl })); // Certifique-se de usar a chave correta
+      return imageUrl;
     } catch (error) {
       console.error(`Erro ao buscar imagem com ID ${imageId}:`, error);
     }
@@ -184,32 +188,11 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                         onChangeText={(value) => handleTextChange(subItem.id, value)}
                       />
                       {/* Campo para renderizar imagens associadas */}
-                      {formData[subItem.id]?.imagens && formData[subItem.id]?.imagens.length > 0 && (
-                        <View style={styles.imageContainer}>
-                          {formData[subItem.id]?.imagens.map((image) => {
-                            const imageUrl = renderedImages[image.id];
-                            //console.log(`Tentando renderizar imagem para imageId ${image.id}:`, imageUrl);
-
-                            if (!imageUrl) {
-                              console.warn(`URL não encontrada para imageId ${image.id}`);
-                              return null; // Não renderiza o componente até que a URL esteja disponível
-                            }
-
-                            return (
-                              <Image
-                                key={image.id}
-                                source={{ uri: imageUrl }}
-                                style={styles.image}
-                              />
-                            );
-                          })}
-
-
-                        </View>
-                      )}
-
+                      
                       {/* Image Uploader */}
-                      <ImageUploader onUpload={(image) => handleImageUpload(subItem.id, image)} />
+                      <ImageUploader 
+                        imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItem.id).map((pergunta) => pergunta.imagemUri || '')}
+                        onUpload={(image) => handleImageUpload(subItem.id, image)} />
 
                       {/* Switch */}
                       <View style={styles.switchContainer}>

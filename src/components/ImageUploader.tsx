@@ -11,11 +11,10 @@ import {
   Text 
 } from 'react-native';
 import Camera from './Camera';
+import { ImageUploaderProps } from '../types/interfaces/ImageUploaderInterfaces';
 
-
-
-const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload }) => {
-  const [imageUris, setImageUris] = useState<string[]>([]);
+const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, imagensUris }) => {
+  const [imageUris, setImageUris] = useState<string[]>(imagensUris || []);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
 
