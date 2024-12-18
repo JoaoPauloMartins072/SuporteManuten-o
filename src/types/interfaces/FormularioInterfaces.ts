@@ -16,7 +16,7 @@ export interface FormularioOrdemProps {
 export interface PerguntaImagem {
     idPergunta: number;
     imagem: File | Blob;
-
+    imagemUri?: string;
 }
 
 export interface QuizResponse{
