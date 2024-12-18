@@ -99,7 +99,8 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
             <Picker
               selectedValue={formData[item.id] || ''} // Usa '' se não houver valor, mostrando "Selecione..."
               onValueChange={(itemValue) => handleValueChange(item.id, itemValue)} // Atualiza o valor diretamente
-              style={styles.input}
+              style={{ height: 50, width: '100%', borderWidth: 1, borderColor: '#ccc',
+                color: 'black'}}
             >
               <Picker.Item label="Selecione..." value="" />
               <Picker.Item label="N/OK" value="N/OK" />
@@ -125,7 +126,8 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
             <Picker
               selectedValue={formData[item.id] || ''} // Usa '' se não houver valor, mostrando "Selecione..."
               onValueChange={(itemValue) => handleValueChange(item.id, itemValue)} // Atualiza o valor diretamente
-              style={styles.input}
+              style={{ height: 50, width: '100%', borderWidth: 1, borderColor: '#ccc',
+                color: 'black' }}
             >
               <Picker.Item label="Selecione..." value="" />
               <Picker.Item label="N/OK" value="N/OK" />

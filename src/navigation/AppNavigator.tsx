@@ -28,6 +28,9 @@ function MainStack() {
       <Stack.Screen
         name="Ordem de Serviços Agendados"
         component={OsAgendados}
+        options={{
+          headerShown: false, // Oculta o header desta tela específica
+        }}
       />
       <Stack.Screen
         name="DetalheOrdem"
