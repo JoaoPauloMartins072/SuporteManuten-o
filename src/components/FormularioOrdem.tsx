@@ -141,10 +141,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }
   };
 
-
   if (loading) return <Text>Carregando dados...</Text>;
   if (!resultado || !resultado.items) return <Text>Erro ao carregar perguntas.</Text>;
-
 
   return (
     <View style={styles.container}>

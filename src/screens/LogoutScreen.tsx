@@ -6,10 +6,7 @@ const LogoutScreen = ({ navigation }) => {
 
   React.useEffect(() => {
     logout(); // Executa o logout
-    navigation.reset({
-      index: 0,
-      routes: [{ name: 'Login' }], // Redefine a pilha para que apenas a tela de login permaneça
-    });
+    
   }, [logout, navigation]);
 
   return null; // Não renderiza nada

@@ -46,6 +46,7 @@ const LoginScreen = () => {
           placeholderTextColor="#ccc"
           keyboardType="email-address"
           onChangeText={setEmail}
+          value={email}
         />
       </Animatable.View>
 
@@ -56,6 +57,7 @@ const LoginScreen = () => {
           placeholderTextColor="#ccc"
           secureTextEntry
           onChangeText={setPassword}
+          value={password}
         />
       </Animatable.View>
 

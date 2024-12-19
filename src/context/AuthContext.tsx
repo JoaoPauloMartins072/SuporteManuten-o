@@ -1,4 +1,5 @@
 import React, { createContext, useState, useContext } from 'react';
+import { getAuthToken, removeAuthToken } from '../services/tokenService';
 
 // Interface para o contexto de autenticação
 interface AuthContextType {
@@ -20,8 +21,9 @@ export const AuthProvider: React.FC<React.PropsWithChildren<{}>> = ({ children }
   };
 
   // Função de logout
-  const logout = () => {
+  const logout = async () => {
     setIsAuthenticated(false);
+    await removeAuthToken();
   };
 
   return (
