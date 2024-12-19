@@ -83,7 +83,6 @@ function DrawerNavigator() {
 
 export default function AppNavigator() {
   const { isAuthenticated } = useAuth();
-
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {isAuthenticated ? (
