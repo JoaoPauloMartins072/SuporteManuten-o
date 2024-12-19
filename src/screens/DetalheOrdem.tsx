@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import { useRoute, useNavigation, NavigationProp } from '@react-navigation/native';
 import FormularioOrdem from '../components/FormularioOrdem';
 import Comissionamento from '../components/Comissionamento';
 import CustomScrollView from '../components/CustomScrollView';
@@ -12,7 +12,7 @@ import { RootStackParamList } from '../types/interfaces/RootStackParamList';
 
 const DetalheOrdem: React.FC = () => {
   const route = useRoute();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   
   // Tipagem do parâmetro recebido (ordemId)
   const { ordemId } = route.params as { ordemId: number };
@@ -29,6 +29,7 @@ const DetalheOrdem: React.FC = () => {
         setOrdem(ordemData);
       } catch (err) {
         setError('Erro ao carregar detalhes da ordem');
+        navigation.navigate('Ordem de Serviços Agendados')
       } finally {
         setLoading(false);
       }

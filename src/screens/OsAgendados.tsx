@@ -42,7 +42,7 @@ const OsAgendados: React.FC = () => {
   const renderItem = ({ item }: { item: IAgendamento }) => (
     <TouchableOpacity
       style={styles.card}
-      onPress={() => navigation.navigate('DetalheOrdem', { ordemId: item.id })}
+      onPress={() => navigation.navigate('DetalheOrdem', { ordemId: item.ordemServicoNumero })}
     >
       <Text style={styles.cardTitle}>Data: {formatDate(item.dataAgendamento)}</Text>
       <Text style={styles.cardText}>OS: {item.ordemServicoNumero}</Text>
