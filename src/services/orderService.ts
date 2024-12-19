@@ -1,5 +1,6 @@
 import api from './api';
 import { OrdemDeServico, OrdemDeServicoApiResponse } from '../types/interfaces/OsAgendadosInterfaces';
+import { IAgendamento } from '../types/interfaces/IAgendamento';
 
 // Busca detalhes de uma ordem específica
 export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico> => {
@@ -15,18 +16,12 @@ export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico
 };
 
 // Busca os IDs das ordens de serviço agendadas
-export const fetchSchedule = async (): Promise<number[]> => {
+export const fetchSchedule = async (): Promise<IAgendamento[]> => {
   try {
-    const response = await api.get(`/scheduling/all`);
-    //console.log("📋 Resposta bruta do servidor para /scheduling/all:", response.data);
+    const response = await api.get<IAgendamento[]>(`/scheduling/all/mobile`);
+    console.table(response.data);
+    return response.data
 
-    // Extraindo os ordemServicoId e removendo duplicatas
-    const ordemIds = response.data
-      .map((ordem: any) => ordem.ordemServicoId)
-      .filter((id: number | undefined) => id !== undefined); // Remover valores indefinidos
-
-    //console.log("📋 IDs das ordens agendadas encontrados (validados):", ordemIds);
-    return Array.from(new Set(ordemIds)); // Remove duplicatas
   } catch (error) {
     console.error("❌ Erro ao buscar IDs das ordens de serviço agendadas:", error);
     throw new Error('Erro ao buscar IDs das ordens de serviço agendadas');

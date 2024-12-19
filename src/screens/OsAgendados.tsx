@@ -5,9 +5,11 @@ import { NavigationProp, useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../types/NavigationTypes';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { fetchSchedule, fetchAllOrderDetails } from '../services/orderService';
+import { IAgendamento } from '../types/interfaces/IAgendamento';
+import { formatDate } from '../utils/date-utils';
 
 const OsAgendados: React.FC = () => {
-  const [ordens, setOrdensDeServico] = useState<OrdemDeServico[]>([]);
+  const [ordens, setOrdensDeServico] = useState<IAgendamento[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,20 +22,11 @@ const OsAgendados: React.FC = () => {
         setLoading(true);
 
         //console.log("📋 Chamando fetchSchedule para obter IDs das ordens...");
-        const ordemIds = await fetchSchedule();
+        const schedules = await fetchSchedule();
+        console.log("📋 IDs das ordens recebidos: ", schedules);
         //console.log("📋 Ordem IDs recebidos (validados):", ordemIds);
 
-        if (ordemIds.length === 0) {
-          console.warn("⚠️ Nenhum ID de ordem encontrado.");
-          setOrdensDeServico([]);
-          return;
-        }
-
-        //console.log("🔍 Buscando detalhes de todas as ordens...");
-        const ordemDetails = await fetchAllOrderDetails(ordemIds);
-        //console.log("✅ Detalhes das ordens carregados:", ordemDetails);
-
-        setOrdensDeServico(ordemDetails);
+        setOrdensDeServico(schedules); 
       } catch (err) {
         console.error("❌ Erro ao carregar ordens de serviço:", err);
         setError('Erro ao carregar ordens de serviço');
@@ -46,16 +39,17 @@ const OsAgendados: React.FC = () => {
     loadOrders();
   }, []);
 
-  const renderItem = ({ item }: { item: OrdemDeServico }) => (
+  const renderItem = ({ item }: { item: IAgendamento }) => (
     <TouchableOpacity
       style={styles.card}
       onPress={() => navigation.navigate('DetalheOrdem', { ordemId: item.id })}
     >
-      <Text style={styles.cardTitle}>ID: {item.id}</Text>
+      <Text style={styles.cardTitle}>Data: {formatDate(item.dataAgendamento)}</Text>
+      <Text style={styles.cardText}>OS: {item.ordemServicoNumero}</Text>
       <Text style={styles.cardText}>Protocolo: {item.protocolo}</Text>
       <Text style={styles.cardText}>Status: {item.status}</Text>
       <Text style={styles.cardText}>Nome do Cliente: {item.nomeCliente}</Text>
-      <Text style={styles.cardText}>Endereço: {item.logradouro}, {item.bairro}, {item.cidade}</Text>
+      <Text style={styles.cardText}>Endereço: {item.endereco}</Text>
     </TouchableOpacity>
   );
 

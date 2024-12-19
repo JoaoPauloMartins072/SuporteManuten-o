@@ -23,6 +23,7 @@ function MainStack() {
           backgroundColor: '#ff820d',
         },
         headerTintColor: '#fff',
+        headerShown: false
       }}
     >
       <Stack.Screen
@@ -43,7 +44,7 @@ function MainStack() {
 function DrawerNavigator() {
   return (
     <Drawer.Navigator
-      initialRouteName="Home"
+      initialRouteName="Ordem de Serviços"
       screenOptions={{
         drawerStyle: {
           backgroundColor: '#ff820d',
@@ -57,10 +58,6 @@ function DrawerNavigator() {
         headerTintColor: '#fff',
       }}
     >
-      <Drawer.Screen
-        name="Home"
-        component={HomeScreen}
-      />
       <Drawer.Screen
         name="Ordem de Serviços Agendados"
         component={MainStack}
