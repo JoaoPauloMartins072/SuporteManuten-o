@@ -23,8 +23,8 @@ const removeToken = async () => {
 
 // Criação da instância Axios
 const api = axios.create({
-  // baseURL: 'https://887c-179-94-30-154.ngrok-free.app/api', // URL de produção
-  baseURL: 'https://alltec.ibasolutions.com.br/alltec/api/', // URL de produção
+  baseURL: 'https://887c-179-94-30-154.ngrok-free.app/api', // URL de produção
+  // baseURL: 'https://alltec.ibasolutions.com.br/alltec/api/', // URL de produção
   timeout: 120000,
 });
 

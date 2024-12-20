@@ -43,7 +43,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                     // Pré-carregar URLs das imagens
                     for (const response of responses) {
                         if (response.imagens && response.imagens.length > 0) {
-                            console.log(response.imagens)
                             for (const image of response.imagens) {
                             // Acumula as promessas de fetchImage
                             fetchImagePromises.push(
@@ -56,25 +55,10 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         }
                     }
 
-                    // Pré-carregar URLs das imagens
-                    for (const response of responses) {
-                        if (response.imagens && response.imagens.length > 0) {
-                            for (const image of response.imagens) {
-                                try {
-                                    const imageUrl = await fetchQuizImageUrl(image.id);
-                                    setRenderedImages((prev) => ({ ...prev, [image.id]: imageUrl }));
-                                } catch (error) {
-                                    console.error(`Erro ao buscar imagem com ID ${image.id}:`, error);
-                                }
-                            }
-                        }
-                    }
-
                     setFormData(formattedResponses);
                     
                     // Aguarda todas as promessas concluírem
                     const perguntasImagensQuiz = await Promise.all(fetchImagePromises);
-                    console.log(perguntasImagensQuiz)
                     setPerguntaImagens(perguntasImagensQuiz);
                 }
 
@@ -91,27 +75,28 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
     const handleSectionSubmit = async (parentId: number) => {
         try {
+            console.log(parentId)
+            console.log(perguntaImagens)
             const respostas = quizItems
                 .filter(item => item.idPai === parentId)
                 .map((item) => {
-                    const imagens = formData[item.id]?.imagens || [];
-                    const arquivosValidos = imagens.map((img) => {
-                        if (img.file instanceof Blob || img.file instanceof File) {
-                            return img.file; // Certifica-se de que são Blobs ou Files
-                        } else {
-                            console.warn(`Imagem inválida no item ${item.id}`);
-                            throw new Error('Imagem enviada não é do tipo Blob ou File.');
-                        }
-                    });
-    
+                    const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === item.id);
+
+                    const imagensUri = perguntas.filter((pergunta) => item.id == pergunta.idPergunta).map((pergunta) => pergunta.imagemUri);
+
                     return {
                         orderServiceId: orderServiceId,
-                        QuizReportId: item.id,
+                        quizReportId: item.id,
                         observacao: formData[item.id]?.comentario || null,
-                        Arquivos: arquivosValidos, // Inclui apenas arquivos válidos
+                        arquivos: imagensUri,
                     };
                 });
-    
+            
+            // console.log('Quiz', quizItems);
+            console.log('respostas', respostas);
+            // console.log('parentId', parentId);
+            // console.log('perguntaImagens', perguntaImagens);
+            // console.log('perguntas', perguntas);
             // Verifica o conteúdo das respostas antes de enviar
     
             await enviarRespostasQuiz(orderServiceId, respostas);
@@ -122,9 +107,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     };
 
     const handleImageUpload = (itemId: number, imagemUri: string) => {
-        console.log('Imagem enviada:', imagemUri);
-        console.log(perguntaImagens)
-
         setPerguntaImagens((prevPerguntaImagens) => [
             ...prevPerguntaImagens,
             { idPergunta: itemId, imagemUri }
@@ -177,9 +159,11 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         <View style={styles.submitButtonContainer}>
                             <Button
                                 title={`Enviar`}
-                                onPress={() => handleSectionSubmit(parent.id)}
+                                onPress={() => {
+                                    console.log('Enviando respostas do quiz:', parent);
+                                    handleSectionSubmit(parent.id)
+                                }}
                                 color={colors.primary}
-                                disabled={submittedItems.includes(parent.id)} // Desativa o botão se já foi enviado
                             />
                             {submittedItems.includes(parent.id) && (
                                 <View style={styles.enviado}>

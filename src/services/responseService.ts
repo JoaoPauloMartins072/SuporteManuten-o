@@ -1,6 +1,7 @@
 
 //Referente ao comissionamento
 import api from './api';
+import mime from "mime";
 
 export const enviarRespostasComissionamento = async (ordemServicoId: number, dados: any): Promise<void> => {
   try {
@@ -16,18 +17,24 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
     for (const resposta of respostas) {
       const formData = new FormData();
       formData.append("OrderServiceId", orderServiceId.toString());
-      formData.append("QuizReportId", resposta.QuizReportId.toString());
+      formData.append("QuizReportId", resposta.quizReportId.toString());
       formData.append("Observacao", resposta.observacao || '');
 
-      resposta.Arquivos.forEach((arquivo: File | Blob, index: number) => {
-        formData.append(`Arquivos`, arquivo, `image${index}.jpg`);
+      resposta.arquivos.forEach(async (uri: string, index: number) => {
+        const newImageUri = "file:///" + uri.split("file:/").join("");
+        formData.append('Arquivos', {
+          uri: newImageUri,
+          type: mime.getType(newImageUri),
+          name: newImageUri.split("/").pop(),
+        } as any); // Ignora o erro de tipo aqui
       });
 
-      await api.post('/quizReportResponses/create', formData, {
+      const response = await api.post('/quizReportResponses/create', formData, {
         headers: {
           'Content-Type': 'multipart/form-data'
         }
       });
+      console.log('Dados enviados com sucesso:', response.data);
     }
   } catch (error) {
     console.error('Erro ao enviar respostas:', error);
