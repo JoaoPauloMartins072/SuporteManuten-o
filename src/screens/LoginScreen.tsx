@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { colors } from '../../assets/theme';
 import * as Animatable from 'react-native-animatable';
 import { isLogged, loginService, meAsync } from '../services/authService';
+import { removeAuthToken } from '../services/tokenService';
 
 const { width, height } = Dimensions.get('window');
 
@@ -40,6 +41,10 @@ const LoginScreen = () => {
           const isMe = await meAsync();
           if (isMe) {
             login();
+          }
+          if(!isMe) {
+            removeAuthToken();
+            setIsCheckingLogin(false);
           }
         }
       } catch (error) {

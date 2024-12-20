@@ -16,6 +16,7 @@
   "description": "",
   "dependencies": {
     "@expo/metro-runtime": "~4.0.0",
+    "@react-native-async-storage/async-storage": "1.23.1",
     "@react-native-community/cli-platform-android": "^14.1.1",
     "@react-native-community/datetimepicker": "8.2.0",
     "@react-native-picker/picker": "2.9.0",
@@ -46,8 +47,7 @@
     "react-native-screens": "~4.1.0",
     "react-native-vector-icons": "^9.2.0",
     "react-native-web": "~0.19.13",
-    "typescript": "~5.3.3",
-    "@react-native-async-storage/async-storage": "1.23.1"
+    "typescript": "~5.3.3"
   },
   "devDependencies": {
     "@types/react-native": "^0.72.3"

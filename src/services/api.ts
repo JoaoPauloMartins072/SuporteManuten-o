@@ -51,27 +51,17 @@ api.interceptors.response.use(
       const { status, data, headers } = error.response;
 
       if (status === 401) {
-        console.error('Erro 401: Token inválido ou expirado.');
-
-        // Verificar se o usuário está desabilitado
         if (data.message === 'Usuário desabilitado') {
           console.error('Usuário desabilitado. Redirecionando...');
           await removeToken();
-          window.location.href = '/home'; // Redirecionar para a página inicial
           return;
         }
 
         // Verificar se o cabeçalho indica token inválido
         if (headers['x-token-invalid'] === 'true') {
-          console.error('Token inválido detectado no cabeçalho. Redirecionando...');
           await removeToken();
-          window.location.href = '/home'; // Redirecionar para a página inicial
           return;
         }
-
-        // Caso genérico de erro 401
-        await removeToken();
-        window.location.href = '/login'; // Redirecionar para login
       }
     }
 

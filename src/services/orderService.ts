@@ -5,12 +5,9 @@ import { IAgendamento } from '../types/interfaces/IAgendamento';
 // Busca detalhes de uma ordem específica
 export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico> => {
   try {
-    //console.log(`🔍 Buscando detalhes para ordemServicoId: ${ordemId}`);
     const response = await api.get<OrdemDeServico>(`/orderService/${ordemId}`);
-    //console.log(`✅ Detalhes da ordem ${ordemId}:`, response.data);
     return response.data;
   } catch (error) {
-    console.error(`❌ Erro ao buscar detalhes da ordem ${ordemId}:`, error);
     throw new Error(`Erro ao buscar detalhes da ordem ${ordemId}`);
   }
 };
@@ -33,7 +30,6 @@ export const fetchSchedule = async (): Promise<IAgendamento[]> => {
 // Busca detalhes de todas as ordens agendadas
 export const fetchAllOrderDetails = async (ordemIds: number[]): Promise<OrdemDeServico[]> => {
   try {
-    //console.log("📋 IDs recebidos para buscar detalhes:", ordemIds);
 
     const promises = ordemIds.map(async (id) => {
       if (!id) {
@@ -44,7 +40,6 @@ export const fetchAllOrderDetails = async (ordemIds: number[]): Promise<OrdemDeS
       try {
         return await fetchOrderDetails(id);
       } catch (error) {
-        console.error(`❌ Erro ao buscar detalhes para a ordem ${id}:`, error);
         return null;
       }
     });
@@ -52,10 +47,8 @@ export const fetchAllOrderDetails = async (ordemIds: number[]): Promise<OrdemDeS
     const results = await Promise.all(promises);
 
     const validResults = results.filter((ordem) => ordem !== null) as OrdemDeServico[];
-    //console.log("✅ Detalhes de ordens encontrados:", validResults);
     return validResults;
   } catch (error) {
-    console.error("❌ Erro ao buscar detalhes das ordens de serviço:", error);
     throw new Error('Erro ao buscar detalhes das ordens de serviço');
   }
 };

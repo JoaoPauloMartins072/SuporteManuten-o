@@ -26,7 +26,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
                 // Buscar respostas previamente enviadas
                 const responses = await fetchQuizResponsesProcedimento(orderServiceId);
-                //console.log("Respostas do backend:", responses);
 
                 if (responses) {
                     const formattedResponses = responses.reduce((acc, response) => {
@@ -52,7 +51,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                     }
 
                     setFormData(formattedResponses);
-                    //console.log("Estado formData atualizado:", formattedResponses);
                 }
 
             } catch (error) {
@@ -90,10 +88,8 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 });
     
             // Verifica o conteúdo das respostas antes de enviar
-            console.log('Respostas preparadas para envio:', respostas);
     
             await enviarRespostasQuiz(orderServiceId, respostas);
-            console.log('Respostas enviadas com sucesso');
             setSubmittedItems((prev) => [...prev, parentId]); // Atualiza o estado para indicar que foi enviado
         } catch (error) {
             console.error('Erro ao enviar respostas:', error);

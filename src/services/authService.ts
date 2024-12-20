@@ -27,7 +27,6 @@ export const loginService = async (credentials: LoginRequest): Promise<LoginResp
     return response.data; // Retorna os dados da resposta (token e usuário)
   } catch (error: any) {
     // Trata erros e retorna uma mensagem apropriada
-    console.log(error)
     if (error.response && error.response.data) {
       throw new Error(error.response.data.message || 'Erro ao fazer login');
     } else {
@@ -48,14 +47,11 @@ export const isLogged = async (): Promise<boolean> => {
 
 export const meAsync = async (): Promise<any> => {
   try {
-    const token = await getAuthToken();
-    console.log('meToken', token);
     const response = await api.get('auth/me');
-
+    console.log(response.data)
     return true
   } catch (error: any) {
     // Trata erros e retorna uma mensagem apropriada
-    console.log(error.status)
     return false;
   }
 };

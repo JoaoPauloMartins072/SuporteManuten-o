@@ -38,7 +38,6 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
 export const fetchQuizReportResponses = async (orderServiceId: number) => {
   try {
     const response = await api.get(`/quizReportResponses/${orderServiceId}`);
-    console.log("dados:", response.data)
     return response.data; // Certifique-se de que o backend retorna as respostas no formato correto
   } catch (error) {
     console.error('Erro ao buscar respostas:', error);

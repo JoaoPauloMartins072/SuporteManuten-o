@@ -18,13 +18,9 @@ const OsAgendados: React.FC = () => {
   useEffect(() => {
     const loadOrders = async () => {
       try {
-        //console.log("🚀 Iniciando carregamento das ordens de serviço...");
         setLoading(true);
 
-        //console.log("📋 Chamando fetchSchedule para obter IDs das ordens...");
         const schedules = await fetchSchedule();
-        console.log("📋 IDs das ordens recebidos: ", schedules);
-        //console.log("📋 Ordem IDs recebidos (validados):", ordemIds);
 
         setOrdensDeServico(schedules); 
       } catch (err) {
@@ -32,7 +28,6 @@ const OsAgendados: React.FC = () => {
         setError('Erro ao carregar ordens de serviço');
       } finally {
         setLoading(false);
-        //console.log("📌 Finalizado o carregamento das ordens.");
       }
     };
 

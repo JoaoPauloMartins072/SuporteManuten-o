@@ -8,28 +8,27 @@ import Procedimento from '../components/Procedimento';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { fetchOrderDetails } from '../services/orderService';
 import { RootStackParamList } from '../types/interfaces/RootStackParamList';
+import { useError } from '../context/ErrorContext';
 
 
 const DetalheOrdem: React.FC = () => {
   const route = useRoute();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  
+  const { showError } = useError();
   // Tipagem do parâmetro recebido (ordemId)
   const { ordemId } = route.params as { ordemId: number };
 
   const [ordem, setOrdem] = useState<OrdemDeServico | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const loadOrderDetails = async () => {
       try {
         const ordemData = await fetchOrderDetails(ordemId);
-        //console.log('Ordem recebida:', ordemData);
         setOrdem(ordemData);
       } catch (err) {
-        setError('Erro ao carregar detalhes da ordem');
         navigation.navigate('Ordem de Serviços Agendados')
+        showError('Erro ao carregar detalhes da ordem.');
       } finally {
         setLoading(false);
       }
@@ -44,7 +43,6 @@ const DetalheOrdem: React.FC = () => {
   }, [navigation, ordem]);
 
   if (loading) return <Text>Carregando detalhes...</Text>;
-  if (error) return <Text>{error}</Text>;
 
   return (
     <CustomScrollView>

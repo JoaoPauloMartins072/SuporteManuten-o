@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, Modal } from 'react-native';
 import ImageUploader from '../components/ImageUploader';
+import { useError } from '../context/ErrorContext';
 
 const ProfileScreen = () => {
   const [profileImage, setProfileImage] = useState<string | null>(null);
@@ -19,6 +20,11 @@ const ProfileScreen = () => {
   const closeUploader = () => {
     setIsUploaderVisible(false);
   };
+  const { showError } = useError();
+
+  useEffect(() => {
+    // Carregar imagem de perfil do usuário
+  }, []);
 
   return (
     <View style={styles.container}>
