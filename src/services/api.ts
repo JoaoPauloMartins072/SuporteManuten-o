@@ -26,8 +26,8 @@ const api = axios.create({
   baseURL: 'https://0554-2804-7f0-b580-2c1e-b507-3181-c2a3-7c8d.ngrok-free.app/api/', // URL de produção
   // baseURL: 'https://alltec.ibasolutions.com.br/alltec/api/', // URL de produção
   timeout: 60000,
-  headers: {
-    'Content-Type': 'application/json',
+  headers: { 
+    'Content-Type': 'application/json', 
   },
 });
 
@@ -47,8 +47,10 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // console.log(JSON.stringify(error, null, 2));
     if (error.response) {
       const { status, data, headers } = error.response;
+      console.log(data)
 
       if (status === 401) {
         if (data.message === 'Usuário desabilitado') {

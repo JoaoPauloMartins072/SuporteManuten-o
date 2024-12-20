@@ -21,6 +21,7 @@ const OsAgendados: React.FC = () => {
         setLoading(true);
 
         const schedules = await fetchSchedule();
+        console.log('Agendamentos:', schedules);
 
         setOrdensDeServico(schedules); 
       } catch (err) {
@@ -37,7 +38,7 @@ const OsAgendados: React.FC = () => {
   const renderItem = ({ item }: { item: IAgendamento }) => (
     <TouchableOpacity
       style={styles.card}
-      onPress={() => navigation.navigate('DetalheOrdem', { ordemId: item.ordemServicoNumero })}
+      onPress={() => navigation.navigate('DetalheOrdem', { ordemId: item.ordemServicoId })}
     >
       <Text style={styles.cardTitle}>Data: {formatDate(item.dataAgendamento)}</Text>
       <Text style={styles.cardText}>OS: {item.ordemServicoNumero}</Text>

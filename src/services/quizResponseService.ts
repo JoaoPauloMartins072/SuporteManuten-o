@@ -1,15 +1,6 @@
 // src/services/quizResponseService.ts
 import api from './api';
 
-// Interface para o corpo da requisição
-interface QuizResponseData {
-  orderServiceId: number;
-  quizId: number;
-  response: string;
-  reprovacao: boolean;
-  observacao: string;
-}
-
 export const submitQuizResponse = async (
   orderServiceId: number,
   quizId: number,
@@ -30,9 +21,19 @@ export const submitQuizResponse = async (
 
     // Itera sobre cada arquivo em Arquivos (sempre um array)
     arquivos.forEach((arquivo: File | Blob, index: number) => {
-      formData.append(`Arquivos`, arquivo, `file${index}.jpg`); // Você pode ajustar o nome do arquivo conforme necessário
+      const fileBlob = arquivo as Blob;
+      formData.append(`arquivos`, fileBlob, `arquivo.jpg`); // Você pode ajustar o nome do arquivo conforme necessário
     });
 
+    formData.append('Arquivo', arquivos[0]); // Adiciona o primeiro arquivo como 'arquivo'
+
+    for (const [key, value] of formData.entries()) {
+      if (value instanceof File || value instanceof Blob) {
+        console.log(`${key}: ${value.name || 'Blob sem nome'}`); // Mostra o nome do arquivo, se disponível
+      } else {
+        console.log(`${key}: ${value}`); // Mostra outros campos normalmente
+      }
+    }
     const apiResponse = await api.post('/quizResponse/create', formData, { // Renomeado para evitar conflito
       headers: {
         'Content-Type': 'multipart/form-data'

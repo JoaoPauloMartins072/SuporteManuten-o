@@ -25,10 +25,11 @@ const DetalheOrdem: React.FC = () => {
     const loadOrderDetails = async () => {
       try {
         const ordemData = await fetchOrderDetails(ordemId);
+        console.log(ordemData);
         setOrdem(ordemData);
       } catch (err) {
         navigation.navigate('Ordem de Serviços Agendados')
-        showError('Erro ao carregar detalhes da ordem.');
+        showError(err.message);
       } finally {
         setLoading(false);
       }
@@ -50,7 +51,7 @@ const DetalheOrdem: React.FC = () => {
         <>
           <View style={styles.card}>
             <Text style={styles.title}>Detalhes da Ordem</Text>
-            <Text style={styles.text}>ID: {ordem.id}</Text>
+            <Text style={styles.text}>OS: {ordem.numeroOrdemServico}</Text>
             <Text style={styles.text}>Protocolo: {ordem.protocolo}</Text>
             <Text style={styles.text}>Status: {ordem.status}</Text>
             <Text style={styles.text}>Nome do Cliente: {ordem.nomeCliente}</Text>

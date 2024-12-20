@@ -1,5 +1,6 @@
 export interface IAgendamento {
     id: number;
+    ordemServicoId: number;
     ordemServicoNumero: number;
     protocolo: string;
     nomeCliente: string;

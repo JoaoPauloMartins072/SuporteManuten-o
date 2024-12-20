@@ -16,7 +16,6 @@ export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico
 export const fetchSchedule = async (): Promise<IAgendamento[]> => {
   try {
     const response = await api.get<IAgendamento[]>(`/scheduling/all/mobile`);
-    console.table(response.data);
     return response.data
 
   } catch (error) {

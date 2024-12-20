@@ -93,6 +93,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       ...prevPerguntaImagens,
       { idPergunta: id, imagem: imageFile }
     ]);
+    console.log('Imagem enviada:', imageFile);
   };
 
   const fetchImage = async (imageId: string) => {
