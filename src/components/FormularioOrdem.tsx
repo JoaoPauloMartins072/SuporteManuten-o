@@ -22,9 +22,9 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     try {
       const quizData = await fetchQuizData();
       setResultado(quizData || { items: [], resultado: '' });
-
+  
       const savedResponses = await fetchSavedResponses(orderServiceId);
-
+  
       const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
         acc[response.quizId] = {
           text: response.observacao || '',
@@ -34,22 +34,27 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         };
         return acc;
       }, {}) || {};
-
-      const perguntasImagensQuiz: PerguntaImagem[] = []
+  
+      const fetchImagePromises: Promise<PerguntaImagem>[] = [];
+  
       // Pré-carregar URLs das imagens
       for (const response of savedResponses) {
         if (response.imagens && response.imagens.length > 0) {
           for (const image of response.imagens) {
-            const imagemUrl = await fetchImage(image.id); // Precarrega URLs das imagens
-
-            perguntasImagensQuiz.push({
-              idPergunta: response.quizId,
-              imagemUri: imagemUrl
-            });
+            // Acumula as promessas de fetchImage
+            fetchImagePromises.push(
+              fetchImage(image.id).then((imagemUrl) => ({
+                idPergunta: response.quizId,
+                imagemUri: imagemUrl,
+              }))
+            );
           }
         }
       }
-
+  
+      // Aguarda todas as promessas concluírem
+      const perguntasImagensQuiz = await Promise.all(fetchImagePromises);
+  
       setPerguntaImagens(perguntasImagensQuiz);
       setFormData(initialFormData);
     } catch (err) {
@@ -59,6 +64,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       setLoading(false);
     }
   };
+  
 
   useEffect(() => {
     loadFormData();
