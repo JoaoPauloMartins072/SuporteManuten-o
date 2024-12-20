@@ -47,7 +47,11 @@
     "react-native-screens": "~4.1.0",
     "react-native-vector-icons": "^9.2.0",
     "react-native-web": "~0.19.13",
+<<<<<<< HEAD
     "typescript": "^5.3.3"
+=======
+    "typescript": "~5.3.3"
+>>>>>>> 919a2d98198b0961f23bf34d6bec0aeab6009de9
   },
   "devDependencies": {
     "@types/react-native": "^0.72.3"

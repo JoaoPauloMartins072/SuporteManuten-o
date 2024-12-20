@@ -40,7 +40,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       for (const response of savedResponses) {
         if (response.imagens && response.imagens.length > 0) {
           for (const image of response.imagens) {
-            //console.log(`Carregando imagem antecipadamente para imageId: ${image.id}`);
             const imagemUrl = await fetchImage(image.id); // Precarrega URLs das imagens
 
             perguntasImagensQuiz.push({
@@ -90,16 +89,15 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   };
 
   const handleImageUpload = (id: number, imageFile: File | Blob) => {
-    //console.log(`Imagem recebida para ID ${id}:`, imageFile);
     setPerguntaImagens((prevPerguntaImagens) => [
       ...prevPerguntaImagens,
       { idPergunta: id, imagem: imageFile }
     ]);
+    console.log('Imagem enviada:', imageFile);
   };
 
   const fetchImage = async (imageId: string) => {
     try {
-      //console.log(`Iniciando busca de imagem para imageId ${imageId}`);
       const imageUrl = await fetchQuizImageUrl(imageId);
       return imageUrl;
     } catch (error) {
@@ -124,7 +122,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         observacao: formData[itemToSubmit.id]?.text || '',
       };
 
-      //console.log('Respostas a serem enviadas:', resposta);
       try {
         await submitQuizResponse(
           resposta.orderServiceId,
@@ -141,10 +138,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }
   };
 
-
   if (loading) return <Text>Carregando dados...</Text>;
   if (!resultado || !resultado.items) return <Text>Erro ao carregar perguntas.</Text>;
-
 
   return (
     <View style={styles.container}>
