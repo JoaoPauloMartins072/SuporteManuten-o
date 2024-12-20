@@ -93,6 +93,10 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     ]);
   };
 
+  const handleImageDelete = (id: number, imagemUri: string) => {
+    setPerguntaImagens((prevPerguntaImagens) => prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imagemUri && pergunta.idPergunta == id));
+  }
+
   const fetchImage = async (imageId: string) => {
     try {
       const imageUrl = await fetchQuizImageUrl(imageId);
@@ -184,7 +188,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                       {/* Image Uploader */}
                       <ImageUploader 
                         imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItem.id).map((pergunta) => pergunta.imagemUri || '')}
-                        onUpload={(image) => handleImageUpload(subItem.id, image)} />
+                        onUpload={(image) => handleImageUpload(subItem.id, image)} 
+                        onDelete={(image) => handleImageDelete(subItem.id, image)}/>
 
                       {/* Switch */}
                       <View style={styles.switchContainer}>

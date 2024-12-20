@@ -13,7 +13,7 @@ import {
 import Camera from './Camera';
 import { ImageUploaderProps } from '../types/interfaces/ImageUploaderInterfaces';
 
-const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, imagensUris }) => {
+const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, imagensUris }) => {
   const [imageUris, setImageUris] = useState<string[]>(imagensUris || []);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
@@ -26,6 +26,11 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, imagensUris }) 
     setIsCameraOpen(false);
   };
 
+  const handlePhotoDeleted = (uri: string) => {
+    setImageUris((prev) => prev.filter((item) => item !== uri))
+    onDelete(uri);
+  }
+
   const openCamera = () => setIsCameraOpen(true);
   const closeCamera = () => setIsCameraOpen(false);
 
@@ -35,7 +40,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, imagensUris }) 
       'Tem certeza que deseja excluir esta foto?',
       [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Excluir', onPress: () => setImageUris((prev) => prev.filter((item) => item !== uri)) },
+        { text: 'Excluir', onPress: () => handlePhotoDeleted(uri) },
       ]
     );
   };
