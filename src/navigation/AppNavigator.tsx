@@ -8,10 +8,11 @@ import SettingsScreen from '../screens/SettingsScreen';
 import OsAgendados from '../screens/OsAgendados';
 import DetalheOrdem from '../screens/DetalheOrdem';
 import LoginScreen from '../screens/LoginScreen';
-import { useAuth } from '../context/AuthContext';
 import LogoutScreen from '../screens/LogoutScreen';
+import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../types/interfaces/RootStackParamList';
 
+// Criação dos stacks e drawer
 const Stack = createStackNavigator<RootStackParamList>();
 const Drawer = createDrawerNavigator();
 
@@ -23,14 +24,14 @@ function MainStack() {
           backgroundColor: '#ff820d',
         },
         headerTintColor: '#fff',
-        headerShown: false
+        headerShown: false,
       }}
     >
       <Stack.Screen
         name="Ordem de Serviços Agendados"
         component={OsAgendados}
         options={{
-          headerShown: false, // Oculta o header desta tela específica
+          headerShown: false, // Oculta o header nesta tela específica
         }}
       />
       <Stack.Screen
@@ -46,8 +47,8 @@ function MainStack() {
 
 function DrawerNavigator() {
   return (
-    <Drawer.Navigator
-      initialRouteName="Ordem de Serviços"
+    <Drawer.Navigator 
+      initialRouteName="Ordem de Serviços Agendados"
       screenOptions={{
         drawerStyle: {
           backgroundColor: '#ff820d',
@@ -65,24 +66,16 @@ function DrawerNavigator() {
         name="Ordem de Serviços Agendados"
         component={MainStack}
       />
-      <Drawer.Screen
-        name="Profile"
-        component={ProfileScreen}
-      />
-      <Drawer.Screen
-        name="Settings"
-        component={SettingsScreen}
-      />
-      <Drawer.Screen
-        name="Sair"
-        component={LogoutScreen}
-      />
+      <Drawer.Screen name="Profile" component={ProfileScreen} />
+      <Drawer.Screen name="Settings" component={SettingsScreen} />
+      <Drawer.Screen name="Sair" component={LogoutScreen} />
     </Drawer.Navigator>
   );
 }
 
 export default function AppNavigator() {
   const { isAuthenticated } = useAuth();
+
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {isAuthenticated ? (

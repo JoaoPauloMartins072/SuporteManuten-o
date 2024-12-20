@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    
+    "lib": ["ESNext", "DOM"]
   },
   "extends": "expo/tsconfig.base"
 }

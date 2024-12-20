@@ -4,3 +4,8 @@ export type RootStackParamList = {
     Login: undefined;
     MainApp: undefined;
 };
+
+export type OsAgendadosStackParamList = {
+    OsAgendados: undefined;
+    DetalheOrdem: { ordemId: number }; // Consistência no tipo
+  };
