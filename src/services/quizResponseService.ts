@@ -26,12 +26,12 @@ export const submitQuizResponse = async (
     formData.append("Response", responseValue); // Usando a nova variável
 
     arquivosUri.forEach(async (uri: string, index: number) => {
-      const newImageUri =  "file:///" + uri.split("file:/").join("");
+      const newImageUri = "file:///" + uri.split("file:/").join("");
       formData.append('Arquivos', {
-        uri : newImageUri,
+        uri: newImageUri,
         type: mime.getType(newImageUri),
-        name: newImageUri.split("/").pop()
-       });
+        name: newImageUri.split("/").pop(),
+      } as any); // Ignora o erro de tipo aqui
     });
 
     const apiResponse = await api.post('quizResponse/create', formData, {
