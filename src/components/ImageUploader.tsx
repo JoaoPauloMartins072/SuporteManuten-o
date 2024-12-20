@@ -21,10 +21,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, imagensUris }) 
   const handlePhotoTaken = async (uri: string) => {
     setImageUris((prev) => [...prev, uri]);
 
-    // Converte o URI para Blob e chama onUpload
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    onUpload(blob); // Passa o Blob ou File para a função onUpload
+    onUpload(uri); // Passa o Blob ou File para a função onUpload
 
     setIsCameraOpen(false);
   };

@@ -1,4 +1,4 @@
 export interface ImageUploaderProps {
-  onUpload: (image: File | Blob) => void;
+  onUpload: (imageUri: string) => void;
   imagensUris?: string[];
 }

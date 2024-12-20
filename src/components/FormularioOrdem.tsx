@@ -44,7 +44,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
             perguntasImagensQuiz.push({
               idPergunta: response.quizId,
-              imagem: image,
               imagemUri: imagemUrl
             });
           }
@@ -64,8 +63,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   useEffect(() => {
     loadFormData();
   }, [orderServiceId]);
-
-
 
   const handleSwitchChange = (id: number, value: boolean) => {
     setFormData((prevData) => ({
@@ -88,12 +85,12 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }));
   };
 
-  const handleImageUpload = (id: number, imageFile: File | Blob) => {
+  const handleImageUpload = (id: number, imagemUri: string) => {
+
     setPerguntaImagens((prevPerguntaImagens) => [
       ...prevPerguntaImagens,
-      { idPergunta: id, imagem: imageFile }
+      { idPergunta: id, imagemUri }
     ]);
-    console.log('Imagem enviada:', imageFile);
   };
 
   const fetchImage = async (imageId: string) => {
@@ -118,7 +115,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         quizId: itemToSubmit.id,
         response: formData[itemToSubmit.id]?.selected || 'N/OK',
         reprovacao: formData[itemToSubmit.id]?.approved || false,
-        Arquivos: perguntas.map(pergunta => pergunta.imagem), // Adicionando imagens aqui
+        ArquivosUri: perguntas.map(pergunta => pergunta.imagemUri), // Adicionando imagens aqui
         observacao: formData[itemToSubmit.id]?.text || '',
       };
 
@@ -128,8 +125,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
           resposta.quizId,
           resposta.observacao,
           resposta.reprovacao,
-          resposta.response, // Passando response
-          resposta.Arquivos // Passando arquivos
+          resposta.response,
+          resposta.ArquivosUri
         );
         setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
       } catch (error) {

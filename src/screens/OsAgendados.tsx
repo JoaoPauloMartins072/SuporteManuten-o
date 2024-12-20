@@ -21,7 +21,6 @@ const OsAgendados: React.FC = () => {
         setLoading(true);
 
         const schedules = await fetchSchedule();
-        console.log('Agendamentos:', schedules);
 
         setOrdensDeServico(schedules); 
       } catch (err) {

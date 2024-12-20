@@ -23,12 +23,9 @@ const removeToken = async () => {
 
 // Criação da instância Axios
 const api = axios.create({
-  baseURL: 'https://0554-2804-7f0-b580-2c1e-b507-3181-c2a3-7c8d.ngrok-free.app/api/', // URL de produção
+  baseURL: 'https://887c-179-94-30-154.ngrok-free.app/api', // URL de produção
   // baseURL: 'https://alltec.ibasolutions.com.br/alltec/api/', // URL de produção
-  timeout: 60000,
-  headers: { 
-    'Content-Type': 'application/json', 
-  },
+  timeout: 120000,
 });
 
 // Interceptor de requisição para incluir o token
@@ -40,14 +37,16 @@ api.interceptors.request.use(
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    console.error('Erro ao incluir token na requisição:', error);
+    return Promise.reject(error);
+  }
 );
 
 // Interceptor de resposta para tratar erros de autenticação
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    // console.log(JSON.stringify(error, null, 2));
     if (error.response) {
       const { status, data, headers } = error.response;
       console.log(data)

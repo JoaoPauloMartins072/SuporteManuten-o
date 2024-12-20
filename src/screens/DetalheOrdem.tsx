@@ -25,7 +25,6 @@ const DetalheOrdem: React.FC = () => {
     const loadOrderDetails = async () => {
       try {
         const ordemData = await fetchOrderDetails(ordemId);
-        console.log(ordemData);
         setOrdem(ordemData);
       } catch (err) {
         navigation.navigate('Ordem de Serviços Agendados')
