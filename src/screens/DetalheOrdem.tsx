@@ -58,8 +58,8 @@ const DetalheOrdem: React.FC = () => {
             <Text style={styles.text}>Cidade: {ordem.cidade}, {ordem.uf}</Text>
           </View>
 
-          <FormularioOrdem orderServiceId={ordem.id} />
-          <Comissionamento orderServiceId={ordem.id} />
+          {/* <FormularioOrdem orderServiceId={ordem.id} /> */}
+          {/* <Comissionamento orderServiceId={ordem.id} /> */}
           <Procedimento orderServiceId={ordem.id} />
         </>
       ) : (

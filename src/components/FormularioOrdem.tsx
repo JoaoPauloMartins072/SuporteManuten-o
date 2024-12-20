@@ -7,8 +7,6 @@ import ImageUploader from './ImageUploader';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
 
-
-
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<QuizApiResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);

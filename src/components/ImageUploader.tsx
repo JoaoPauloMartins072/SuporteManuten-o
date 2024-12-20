@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   View, 
   Button, 
@@ -17,6 +17,11 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
   const [imageUris, setImageUris] = useState<string[]>(imagensUris || []);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setImageUris(imagensUris);
+  }
+  , [imagensUris]);
 
   const handlePhotoTaken = async (uri: string) => {
     setImageUris((prev) => [...prev, uri]);
@@ -53,16 +58,18 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
     setExpandedImage(null);
   };
 
-  const renderImage = ({ item }: { item: string }) => (
-    <View style={styles.imageContainer}>
-      <TouchableOpacity onPress={() => openExpandedImage(item)}>
-        <Image source={{ uri: item }} style={styles.image} />
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => deletePhoto(item)} style={styles.deleteButton}>
-        <Text style={styles.deleteText}>X</Text>
-      </TouchableOpacity>
-    </View>
-  );
+  const renderImage = ({ item }: { item: string }) => {
+    return (
+      <View style={styles.imageContainer}>
+        <TouchableOpacity onPress={() => openExpandedImage(item)}>
+          <Image source={{ uri: item }} style={styles.image} />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => deletePhoto(item)} style={styles.deleteButton}>
+          <Text style={styles.deleteText}>X</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   return (
     <View style={styles.container}>
