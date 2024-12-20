@@ -121,57 +121,18 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         }
     };
 
-    const handleSave = async (parentId: number) => {
-        try {
-          const savedData = {
-            ...formData,
-            ...quizItems
-              .filter(item => item.idPai === parentId)
-              .reduce((acc, item) => ({
-                ...acc,
-                [item.id]: {
-                  comentario: formData[item.id]?.comentario || '',
-                },
-              }), {}),
-          };
-      
-          await AsyncStorage.setItem('formData', JSON.stringify(savedData));
-          setFormData(savedData);
-          setSaveStatus((prev) => ({ ...prev, [parentId]: true }));
-      
-          setTimeout(() => {
-            setSaveStatus((prev) => ({ ...prev, [parentId]: false }));
-          }, 2000);
-        } catch (error) {
-          console.error('Erro ao salvar no AsyncStorage:', error);
-        }
-    };
-
     const handleImageUpload = (itemId: number, imagemUri: string) => {
         console.log('Imagem enviada:', imagemUri);
         console.log(perguntaImagens)
 
-        setFormData((prevState) => ({
-            ...prevState,
-            [itemId]: {
-                ...prevState[itemId],
-                imagens: [
-                    ...(prevState[itemId]?.imagens || []),
-                    { id: Date.now().toString(), imagemUri },
-                ],
-            },
-        }));
-
+        setPerguntaImagens((prevPerguntaImagens) => [
+            ...prevPerguntaImagens,
+            { idPergunta: itemId, imagemUri }
+        ]);
     };
 
-    const handleImageDelete = (itemId: number, imageId: string) => {
-        setFormData((prevState) => ({
-            ...prevState,
-            [itemId]: {
-                ...prevState[itemId],
-                imagens: (prevState[itemId]?.imagens || []).filter((img: { id: string; }) => img.id !== imageId),
-            },
-        }));
+    const handleImageDelete = (itemId: number, imageUri: string) => {
+        setPerguntaImagens((prevPerguntaImagens) => prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imageUri && pergunta.idPergunta == itemId));
     };
 
     const renderItems = (parentId: number) => {
@@ -211,14 +172,11 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                     <View key={parent.id} style={styles.parentContainer}>
                         <View style={styles.titleContainer}>
                             <Text style={styles.title}>{parent.pergunta}</Text>
-                            <TouchableOpacity onPress={() => handleSave(parent.id)}>
-                                <Icon name="save" size={20} color={saveStatus[parent.id] ? colors.success : colors.secondary} />
-                            </TouchableOpacity>
                         </View>
                         {renderItems(parent.id)}
                         <View style={styles.submitButtonContainer}>
                             <Button
-                                title={`Enviar ${parent.pergunta}`}
+                                title={`Enviar`}
                                 onPress={() => handleSectionSubmit(parent.id)}
                                 color={colors.primary}
                                 disabled={submittedItems.includes(parent.id)} // Desativa o botão se já foi enviado
