@@ -92,13 +92,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                     };
                 });
             
-            // console.log('Quiz', quizItems);
-            console.log('respostas', respostas);
-            // console.log('parentId', parentId);
-            // console.log('perguntaImagens', perguntaImagens);
-            // console.log('perguntas', perguntas);
-            // Verifica o conteúdo das respostas antes de enviar
-    
             await enviarRespostasQuiz(orderServiceId, respostas);
             setSubmittedItems((prev) => [...prev, parentId]); // Atualiza o estado para indicar que foi enviado
         } catch (error) {
