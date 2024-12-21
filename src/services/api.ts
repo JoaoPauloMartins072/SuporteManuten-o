@@ -23,11 +23,9 @@ const removeToken = async () => {
 
 // Criação da instância Axios
 const api = axios.create({
-  baseURL: 'https://alltec.ibasolutions.com.br/alltec/api/', // URL de produção
-  timeout: 60000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  baseURL: 'https://887c-179-94-30-154.ngrok-free.app/api', // URL de produção
+  // baseURL: 'https://alltec.ibasolutions.com.br/alltec/api/', // URL de produção
+  timeout: 120000,
 });
 
 // Interceptor de requisição para incluir o token
@@ -39,7 +37,10 @@ api.interceptors.request.use(
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    console.error('Erro ao incluir token na requisição:', error);
+    return Promise.reject(error);
+  }
 );
 
 // Interceptor de resposta para tratar erros de autenticação
@@ -48,29 +49,20 @@ api.interceptors.response.use(
   async (error) => {
     if (error.response) {
       const { status, data, headers } = error.response;
+      console.log(data)
 
       if (status === 401) {
-        console.error('Erro 401: Token inválido ou expirado.');
-
-        // Verificar se o usuário está desabilitado
         if (data.message === 'Usuário desabilitado') {
           console.error('Usuário desabilitado. Redirecionando...');
           await removeToken();
-          window.location.href = '/home'; // Redirecionar para a página inicial
           return;
         }
 
         // Verificar se o cabeçalho indica token inválido
         if (headers['x-token-invalid'] === 'true') {
-          console.error('Token inválido detectado no cabeçalho. Redirecionando...');
           await removeToken();
-          window.location.href = '/home'; // Redirecionar para a página inicial
           return;
         }
-
-        // Caso genérico de erro 401
-        await removeToken();
-        window.location.href = '/login'; // Redirecionar para login
       }
     }
 

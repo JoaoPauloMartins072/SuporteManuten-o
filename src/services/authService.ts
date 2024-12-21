@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from './api';
+import { getAuthToken } from './tokenService';
 
 interface LoginRequest {
   email: string;
@@ -31,5 +32,25 @@ export const loginService = async (credentials: LoginRequest): Promise<LoginResp
     } else {
       throw new Error('Erro de rede. Tente novamente mais tarde.');
     }
+  }
+};
+
+export const isLogged = async (): Promise<boolean> => {
+  try {
+    const token = await getAuthToken();
+    return !!token;
+  } catch (error) {
+    console.error('Erro ao verificar autenticação:', error);
+    return false;
+  }
+}
+
+export const meAsync = async (): Promise<any> => {
+  try {
+    const response = await api.get('auth/me');
+    return true
+  } catch (error: any) {
+    // Trata erros e retorna uma mensagem apropriada
+    return false;
   }
 };

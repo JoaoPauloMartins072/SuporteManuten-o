@@ -28,7 +28,6 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         // Atualiza o formData com as respostas recebidas, garantindo que seja no formato correto
         setFormData(savedResponses);
 
-        //console.log('formData inicializado com dados do backend:', savedResponses);
       } catch (error) {
         console.error("Erro ao carregar dados do Comissionamento:", error);
       } finally {
@@ -42,7 +41,6 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
 
 
   const handleValueChange = (itemId: number, value: string) => {
-    //console.log(`Picker alterado - itemId: ${itemId}, novo valor: ${value}`);
 
     setFormData((prevData) => ({
       ...prevData,
@@ -65,12 +63,10 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         testeRun: formData[7] === "OK",
       };
 
-      //console.log('Dados formatados para envio:', dadosFormatados);
 
       // Chamada ao serviço para enviar os dados
       await enviarRespostasComissionamento(orderServiceId, dadosFormatados);
 
-      console.log('Respostas enviadas com sucesso!');
       setSubmittedItems((prev) => [...prev, parentId]); // Marca a seção como enviada
     } catch (error) {
       console.error('Erro ao enviar respostas do Comissionamento:', error);

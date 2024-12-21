@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   View, 
   Button, 
@@ -13,21 +13,28 @@ import {
 import Camera from './Camera';
 import { ImageUploaderProps } from '../types/interfaces/ImageUploaderInterfaces';
 
-const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, imagensUris }) => {
+const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, imagensUris }) => {
   const [imageUris, setImageUris] = useState<string[]>(imagensUris || []);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
 
+  useEffect(() => {
+    setImageUris(imagensUris);
+  }
+  , [imagensUris]);
+
   const handlePhotoTaken = async (uri: string) => {
     setImageUris((prev) => [...prev, uri]);
 
-    // Converte o URI para Blob e chama onUpload
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    onUpload(blob); // Passa o Blob ou File para a função onUpload
+    onUpload(uri); // Passa o Blob ou File para a função onUpload
 
     setIsCameraOpen(false);
   };
+
+  const handlePhotoDeleted = (uri: string) => {
+    setImageUris((prev) => prev.filter((item) => item !== uri))
+    onDelete(uri);
+  }
 
   const openCamera = () => setIsCameraOpen(true);
   const closeCamera = () => setIsCameraOpen(false);
@@ -38,7 +45,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, imagensUris }) 
       'Tem certeza que deseja excluir esta foto?',
       [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Excluir', onPress: () => setImageUris((prev) => prev.filter((item) => item !== uri)) },
+        { text: 'Excluir', onPress: () => handlePhotoDeleted(uri) },
       ]
     );
   };
@@ -51,16 +58,18 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, imagensUris }) 
     setExpandedImage(null);
   };
 
-  const renderImage = ({ item }: { item: string }) => (
-    <View style={styles.imageContainer}>
-      <TouchableOpacity onPress={() => openExpandedImage(item)}>
-        <Image source={{ uri: item }} style={styles.image} />
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => deletePhoto(item)} style={styles.deleteButton}>
-        <Text style={styles.deleteText}>X</Text>
-      </TouchableOpacity>
-    </View>
-  );
+  const renderImage = ({ item }: { item: string }) => {
+    return (
+      <View style={styles.imageContainer}>
+        <TouchableOpacity onPress={() => openExpandedImage(item)}>
+          <Image source={{ uri: item }} style={styles.image} />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => deletePhoto(item)} style={styles.deleteButton}>
+          <Text style={styles.deleteText}>X</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   return (
     <View style={styles.container}>

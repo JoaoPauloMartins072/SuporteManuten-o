@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import { useRoute, useNavigation, NavigationProp } from '@react-navigation/native';
 import FormularioOrdem from '../components/FormularioOrdem';
 import Comissionamento from '../components/Comissionamento';
 import CustomScrollView from '../components/CustomScrollView';
@@ -8,27 +8,27 @@ import Procedimento from '../components/Procedimento';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { fetchOrderDetails } from '../services/orderService';
 import { RootStackParamList } from '../types/interfaces/RootStackParamList';
+import { useError } from '../context/ErrorContext';
 
 
 const DetalheOrdem: React.FC = () => {
   const route = useRoute();
-  const navigation = useNavigation();
-  
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const { showError } = useError();
   // Tipagem do parâmetro recebido (ordemId)
   const { ordemId } = route.params as { ordemId: number };
 
   const [ordem, setOrdem] = useState<OrdemDeServico | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const loadOrderDetails = async () => {
       try {
         const ordemData = await fetchOrderDetails(ordemId);
-        //console.log('Ordem recebida:', ordemData);
         setOrdem(ordemData);
       } catch (err) {
-        setError('Erro ao carregar detalhes da ordem');
+        navigation.navigate('Ordem de Serviços Agendados')
+        showError(err.message);
       } finally {
         setLoading(false);
       }
@@ -43,7 +43,6 @@ const DetalheOrdem: React.FC = () => {
   }, [navigation, ordem]);
 
   if (loading) return <Text>Carregando detalhes...</Text>;
-  if (error) return <Text>{error}</Text>;
 
   return (
     <CustomScrollView>
@@ -51,7 +50,7 @@ const DetalheOrdem: React.FC = () => {
         <>
           <View style={styles.card}>
             <Text style={styles.title}>Detalhes da Ordem</Text>
-            <Text style={styles.text}>ID: {ordem.id}</Text>
+            <Text style={styles.text}>OS: {ordem.numeroOrdemServico}</Text>
             <Text style={styles.text}>Protocolo: {ordem.protocolo}</Text>
             <Text style={styles.text}>Status: {ordem.status}</Text>
             <Text style={styles.text}>Nome do Cliente: {ordem.nomeCliente}</Text>
@@ -59,8 +58,8 @@ const DetalheOrdem: React.FC = () => {
             <Text style={styles.text}>Cidade: {ordem.cidade}, {ordem.uf}</Text>
           </View>
 
-          <FormularioOrdem orderServiceId={ordem.id} />
-          <Comissionamento orderServiceId={ordem.id} />
+          {/* <FormularioOrdem orderServiceId={ordem.id} /> */}
+          {/* <Comissionamento orderServiceId={ordem.id} /> */}
           <Procedimento orderServiceId={ordem.id} />
         </>
       ) : (
