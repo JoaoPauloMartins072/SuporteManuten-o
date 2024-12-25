@@ -8,6 +8,7 @@ import { ProcedimentoProps } from '../types/interfaces/ProcedimentoInterfaces';
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { fetchQuizImages, fetchQuizImageUrl } from '../services/quizService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PerguntaImagem } from '../types/interfaces/FormularioInterfaces';
 
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
@@ -17,6 +18,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     const [loading, setLoading] = useState(true);
     const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
     const [renderedImages, setRenderedImages] = useState<Record<number, string>>({}); // Armazena URLs das imagens
+    const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
 
     useEffect(() => {
         const loadQuizData = async () => {
@@ -36,21 +38,28 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         return acc;
                     }, {});
 
+                    const fetchImagePromises: Promise<PerguntaImagem>[] = [];
+                      
                     // Pré-carregar URLs das imagens
                     for (const response of responses) {
                         if (response.imagens && response.imagens.length > 0) {
                             for (const image of response.imagens) {
-                                try {
-                                    const imageUrl = await fetchQuizImageUrl(image.id);
-                                    setRenderedImages((prev) => ({ ...prev, [image.id]: imageUrl }));
-                                } catch (error) {
-                                    console.error(`Erro ao buscar imagem com ID ${image.id}:`, error);
-                                }
+                            // Acumula as promessas de fetchImage
+                            fetchImagePromises.push(
+                                fetchQuizImageUrl(image.id).then((imagemUrl) => ({
+                                idPergunta: response.quizReportId,
+                                imagemUri: imagemUrl,
+                                }))
+                            );
                             }
                         }
                     }
 
                     setFormData(formattedResponses);
+                    
+                    // Aguarda todas as promessas concluírem
+                    const perguntasImagensQuiz = await Promise.all(fetchImagePromises);
+                    setPerguntaImagens(perguntasImagensQuiz);
                 }
 
             } catch (error) {
@@ -66,75 +75,39 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
     const handleSectionSubmit = async (parentId: number) => {
         try {
+            console.log(parentId)
+            console.log(perguntaImagens)
             const respostas = quizItems
                 .filter(item => item.idPai === parentId)
                 .map((item) => {
-                    const imagens = formData[item.id]?.imagens || [];
-                    const arquivosValidos = imagens.map((img) => {
-                        if (img.file instanceof Blob || img.file instanceof File) {
-                            return img.file; // Certifica-se de que são Blobs ou Files
-                        } else {
-                            console.warn(`Imagem inválida no item ${item.id}`);
-                            throw new Error('Imagem enviada não é do tipo Blob ou File.');
-                        }
-                    });
-    
+                    const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === item.id);
+
+                    const imagensUri = perguntas.filter((pergunta) => item.id == pergunta.idPergunta).map((pergunta) => pergunta.imagemUri);
+
                     return {
                         orderServiceId: orderServiceId,
-                        QuizReportId: item.id,
+                        quizReportId: item.id,
                         observacao: formData[item.id]?.comentario || null,
-                        Arquivos: arquivosValidos, // Inclui apenas arquivos válidos
+                        arquivos: imagensUri,
                     };
                 });
-    
-            // Verifica o conteúdo das respostas antes de enviar
-    
+            
             await enviarRespostasQuiz(orderServiceId, respostas);
             setSubmittedItems((prev) => [...prev, parentId]); // Atualiza o estado para indicar que foi enviado
         } catch (error) {
             console.error('Erro ao enviar respostas:', error);
         }
     };
-    
 
-    const handleSave = async (parentId: number) => {
-        try {
-          const savedData = {
-            ...formData,
-            ...quizItems
-              .filter(item => item.idPai === parentId)
-              .reduce((acc, item) => ({
-                ...acc,
-                [item.id]: {
-                  comentario: formData[item.id]?.comentario || '',
-                },
-              }), {}),
-          };
-      
-          await AsyncStorage.setItem('formData', JSON.stringify(savedData));
-          setFormData(savedData);
-          setSaveStatus((prev) => ({ ...prev, [parentId]: true }));
-      
-          setTimeout(() => {
-            setSaveStatus((prev) => ({ ...prev, [parentId]: false }));
-          }, 2000);
-        } catch (error) {
-          console.error('Erro ao salvar no AsyncStorage:', error);
-        }
-      };
+    const handleImageUpload = (itemId: number, imagemUri: string) => {
+        setPerguntaImagens((prevPerguntaImagens) => [
+            ...prevPerguntaImagens,
+            { idPergunta: itemId, imagemUri }
+        ]);
+    };
 
-
-    const handleImageUpload = (itemId: number, imageFile: File | Blob) => {
-        setFormData((prevState) => ({
-            ...prevState,
-            [itemId]: {
-                ...prevState[itemId],
-                imagens: [
-                    ...(prevState[itemId]?.imagens || []),
-                    { id: Date.now().toString(), file: imageFile },
-                ],
-            },
-        }));
+    const handleImageDelete = (itemId: number, imageUri: string) => {
+        setPerguntaImagens((prevPerguntaImagens) => prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imageUri && pergunta.idPergunta == itemId));
     };
 
     const renderItems = (parentId: number) => {
@@ -143,7 +116,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
         return parentItems.map((item) => (
             <View key={item.id} style={styles.item}>
-                <Text style={styles.subtitle}>{item.pergunta}</Text>
+                <Text style={styles.subtitle}>{item.pergunta} - {item.id}</Text>
                 <TextInput
                     style={styles.input}
                     placeholder="Digite a justificativa por não haver foto"
@@ -155,28 +128,12 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 />
 
                 {/* Renderizar Imagens Existentes */}
-                {formData[item.id]?.imagens && formData[item.id]?.imagens.length > 0 && (
-                    <View style={styles.imageContainer}>
-                        {formData[item.id]?.imagens.map((image) => {
-                            const imageUrl = renderedImages[image.id]; // Usando o estado renderedImages
-                            if (!imageUrl) {
-                                console.warn(`URL não encontrada para imageId ${image.id}`);
-                                return null; // Não renderiza até que a URL esteja disponível
-                            }
-                            return (
-                                <Image
-                                    key={image.id}
-                                    source={{ uri: imageUrl }}
-                                    style={styles.image}
-                                />
-                            );
-                        })}
-                    </View>
-                )}
-
+               
                 {/* Image Uploader para novas imagens */}
                 <ImageUploader
+                    imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === item.id).map((pergunta) => pergunta.imagemUri || '')}
                     onUpload={(image) => handleImageUpload(item.id, image)}
+                    onDelete={(image) => handleImageDelete(item.id, image)}
                 />
             </View>
         ));
@@ -190,17 +147,16 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                     <View key={parent.id} style={styles.parentContainer}>
                         <View style={styles.titleContainer}>
                             <Text style={styles.title}>{parent.pergunta}</Text>
-                            <TouchableOpacity onPress={() => handleSave(parent.id)}>
-                                <Icon name="save" size={20} color={saveStatus[parent.id] ? colors.success : colors.secondary} />
-                            </TouchableOpacity>
                         </View>
                         {renderItems(parent.id)}
                         <View style={styles.submitButtonContainer}>
                             <Button
-                                title={`Enviar ${parent.pergunta}`}
-                                onPress={() => handleSectionSubmit(parent.id)}
+                                title={`Enviar`}
+                                onPress={() => {
+                                    console.log('Enviando respostas do quiz:', parent);
+                                    handleSectionSubmit(parent.id)
+                                }}
                                 color={colors.primary}
-                                disabled={submittedItems.includes(parent.id)} // Desativa o botão se já foi enviado
                             />
                             {submittedItems.includes(parent.id) && (
                                 <View style={styles.enviado}>

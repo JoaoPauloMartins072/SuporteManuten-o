@@ -1,5 +1,11 @@
 // src/services/quizResponseService.ts
 import api from './api';
+import mime from "mime";
+const uriToBlob = async (uri: string): Promise<Blob> => {
+  const response = await fetch(uri);
+  const blob = await response.blob();
+  return blob;
+};
 
 export const submitQuizResponse = async (
   orderServiceId: number,
@@ -7,37 +13,31 @@ export const submitQuizResponse = async (
   observacao: string,
   reprovacao: boolean,
   responseValue: string, // Renomeado para evitar conflito
-  arquivos: (File | Blob)[]
+  arquivosUri: string[]
 ): Promise<void> => {
   try {
     const formData = new FormData();
     
-    // Adicionando os campos ao FormData
+    // // Adicionando os campos ao FormData
     formData.append("OrderServiceId", orderServiceId.toString());
     formData.append("QuizId", quizId.toString());
     formData.append("Observacao", observacao || '');
     formData.append("Reprovacao", reprovacao ? 'true' : 'false');
     formData.append("Response", responseValue); // Usando a nova variável
 
-    // Itera sobre cada arquivo em Arquivos (sempre um array)
-    arquivos.forEach((arquivo: File | Blob, index: number) => {
-      const fileBlob = arquivo as Blob;
-      formData.append(`arquivos`, fileBlob, `arquivo.jpg`); // Você pode ajustar o nome do arquivo conforme necessário
+    arquivosUri.forEach(async (uri: string, index: number) => {
+      const newImageUri = "file:///" + uri.split("file:/").join("");
+      formData.append('Arquivos', {
+        uri: newImageUri,
+        type: mime.getType(newImageUri),
+        name: newImageUri.split("/").pop(),
+      } as any); // Ignora o erro de tipo aqui
     });
 
-    formData.append('Arquivo', arquivos[0]); // Adiciona o primeiro arquivo como 'arquivo'
-
-    for (const [key, value] of formData.entries()) {
-      if (value instanceof File || value instanceof Blob) {
-        console.log(`${key}: ${value.name || 'Blob sem nome'}`); // Mostra o nome do arquivo, se disponível
-      } else {
-        console.log(`${key}: ${value}`); // Mostra outros campos normalmente
-      }
-    }
-    const apiResponse = await api.post('/quizResponse/create', formData, { // Renomeado para evitar conflito
+    const apiResponse = await api.post('quizResponse/create', formData, {
       headers: {
-        'Content-Type': 'multipart/form-data'
-      }
+        'Content-Type': 'multipart/form-data',
+      },
     });
 
     if (apiResponse.status === 201 || apiResponse.status === 200) {

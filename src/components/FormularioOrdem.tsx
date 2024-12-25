@@ -7,8 +7,6 @@ import ImageUploader from './ImageUploader';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
 
-
-
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<QuizApiResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -22,9 +20,9 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     try {
       const quizData = await fetchQuizData();
       setResultado(quizData || { items: [], resultado: '' });
-
+  
       const savedResponses = await fetchSavedResponses(orderServiceId);
-
+  
       const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
         acc[response.quizId] = {
           text: response.observacao || '',
@@ -34,23 +32,27 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         };
         return acc;
       }, {}) || {};
-
-      const perguntasImagensQuiz: PerguntaImagem[] = []
+  
+      const fetchImagePromises: Promise<PerguntaImagem>[] = [];
+  
       // Pré-carregar URLs das imagens
       for (const response of savedResponses) {
         if (response.imagens && response.imagens.length > 0) {
           for (const image of response.imagens) {
-            const imagemUrl = await fetchImage(image.id); // Precarrega URLs das imagens
-
-            perguntasImagensQuiz.push({
-              idPergunta: response.quizId,
-              imagem: image,
-              imagemUri: imagemUrl
-            });
+            // Acumula as promessas de fetchImage
+            fetchImagePromises.push(
+              fetchImage(image.id).then((imagemUrl) => ({
+                idPergunta: response.quizId,
+                imagemUri: imagemUrl,
+              }))
+            );
           }
         }
       }
-
+  
+      // Aguarda todas as promessas concluírem
+      const perguntasImagensQuiz = await Promise.all(fetchImagePromises);
+  
       setPerguntaImagens(perguntasImagensQuiz);
       setFormData(initialFormData);
     } catch (err) {
@@ -60,12 +62,11 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       setLoading(false);
     }
   };
+  
 
   useEffect(() => {
     loadFormData();
   }, [orderServiceId]);
-
-
 
   const handleSwitchChange = (id: number, value: boolean) => {
     setFormData((prevData) => ({
@@ -88,13 +89,17 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }));
   };
 
-  const handleImageUpload = (id: number, imageFile: File | Blob) => {
+  const handleImageUpload = (id: number, imagemUri: string) => {
+
     setPerguntaImagens((prevPerguntaImagens) => [
       ...prevPerguntaImagens,
-      { idPergunta: id, imagem: imageFile }
+      { idPergunta: id, imagemUri }
     ]);
-    console.log('Imagem enviada:', imageFile);
   };
+
+  const handleImageDelete = (id: number, imagemUri: string) => {
+    setPerguntaImagens((prevPerguntaImagens) => prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imagemUri && pergunta.idPergunta == id));
+  }
 
   const fetchImage = async (imageId: string) => {
     try {
@@ -118,7 +123,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         quizId: itemToSubmit.id,
         response: formData[itemToSubmit.id]?.selected || 'N/OK',
         reprovacao: formData[itemToSubmit.id]?.approved || false,
-        Arquivos: perguntas.map(pergunta => pergunta.imagem), // Adicionando imagens aqui
+        ArquivosUri: perguntas.map(pergunta => pergunta.imagemUri), // Adicionando imagens aqui
         observacao: formData[itemToSubmit.id]?.text || '',
       };
 
@@ -128,8 +133,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
           resposta.quizId,
           resposta.observacao,
           resposta.reprovacao,
-          resposta.response, // Passando response
-          resposta.Arquivos // Passando arquivos
+          resposta.response,
+          resposta.ArquivosUri
         );
         setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
       } catch (error) {
@@ -187,7 +192,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                       {/* Image Uploader */}
                       <ImageUploader 
                         imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItem.id).map((pergunta) => pergunta.imagemUri || '')}
-                        onUpload={(image) => handleImageUpload(subItem.id, image)} />
+                        onUpload={(image) => handleImageUpload(subItem.id, image)} 
+                        onDelete={(image) => handleImageDelete(subItem.id, image)}/>
 
                       {/* Switch */}
                       <View style={styles.switchContainer}>

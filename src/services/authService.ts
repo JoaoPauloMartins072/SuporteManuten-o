@@ -48,7 +48,6 @@ export const isLogged = async (): Promise<boolean> => {
 export const meAsync = async (): Promise<any> => {
   try {
     const response = await api.get('auth/me');
-    console.log(response.data)
     return true
   } catch (error: any) {
     // Trata erros e retorna uma mensagem apropriada
