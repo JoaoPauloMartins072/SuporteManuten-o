@@ -1,19 +1,39 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Button } from 'react-native';
 import { FlatList } from 'react-native';
 import { NavigationProp, useNavigation } from '@react-navigation/native';
 import { RootStackParamList } from '../types/NavigationTypes';
-import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
-import { fetchSchedule, fetchAllOrderDetails } from '../services/orderService';
 import { IAgendamento } from '../types/interfaces/IAgendamento';
+import { fetchSchedule } from '../services/orderService';
 import { formatDate } from '../utils/date-utils';
+import DateTimePickerModal from 'react-native-modal-datetime-picker';
 
 const OsAgendados: React.FC = () => {
   const [ordens, setOrdensDeServico] = useState<IAgendamento[]>([]);
+  const [filteredOrdens, setFilteredOrdens] = useState<IAgendamento[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState<Date | null>(null);
+  const [isDatePickerVisible, setDatePickerVisibility] = useState(false);
 
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+
+  const filterOrdensByMonth = (date: Date | null) => {
+    if (!date) {
+      setFilteredOrdens(ordens); // Sem filtro, exibe todas as ordens
+      return;
+    }
+
+    const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+    const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0); // Último dia do mês selecionado
+
+    const filtered = ordens.filter((ordem) => {
+      const ordemDate = new Date(ordem.dataAgendamento);
+      return ordemDate >= startOfMonth && ordemDate <= endOfMonth;
+    });
+
+    setFilteredOrdens(filtered);
+  };
 
   useEffect(() => {
     const loadOrders = async () => {
@@ -21,10 +41,10 @@ const OsAgendados: React.FC = () => {
         setLoading(true);
 
         const schedules = await fetchSchedule();
-
-        setOrdensDeServico(schedules); 
+        setOrdensDeServico(schedules);
+        setFilteredOrdens(schedules); // Inicializa sem filtro
       } catch (err) {
-        console.error("❌ Erro ao carregar ordens de serviço:", err);
+        console.error('❌ Erro ao carregar ordens de serviço:', err);
         setError('Erro ao carregar ordens de serviço');
       } finally {
         setLoading(false);
@@ -33,6 +53,20 @@ const OsAgendados: React.FC = () => {
 
     loadOrders();
   }, []);
+
+  const showDatePicker = () => {
+    setDatePickerVisibility(true);
+  };
+
+  const hideDatePicker = () => {
+    setDatePickerVisibility(false);
+  };
+
+  const handleConfirm = (date: Date) => {
+    setSelectedMonth(date);
+    filterOrdensByMonth(date);
+    hideDatePicker();
+  };
 
   const renderItem = ({ item }: { item: IAgendamento }) => (
     <TouchableOpacity
@@ -53,10 +87,17 @@ const OsAgendados: React.FC = () => {
 
   return (
     <View style={styles.container}>
+      <Button title="Selecionar Mês" onPress={showDatePicker} />
+      <DateTimePickerModal
+        isVisible={isDatePickerVisible}
+        mode="date"
+        onConfirm={handleConfirm}
+        onCancel={hideDatePicker}
+      />
       <FlatList
-        data={ordens}
+        data={filteredOrdens}
         renderItem={renderItem}
-        keyExtractor={(item) => item.id.toString()}
+        keyExtractor={(item) => item.ordemServicoId.toString()}
       />
     </View>
   );
