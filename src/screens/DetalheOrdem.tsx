@@ -7,7 +7,7 @@ import CustomScrollView from '../components/CustomScrollView';
 import Procedimento from '../components/Procedimento';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { fetchOrderDetails } from '../services/orderService';
-import { RootStackParamList } from '../types/interfaces/RootStackParamList';
+import { RootStackParamList } from '../types/interfaces/NavigationTypes.ts';
 import { useError } from '../context/ErrorContext';
 
 
@@ -28,7 +28,10 @@ const DetalheOrdem: React.FC = () => {
         setOrdem(ordemData);
       } catch (err) {
         navigation.navigate('Ordem de Serviços Agendados')
-        showError(err.message);
+        if (err instanceof Error) {
+          showError(err.message);
+        }
+        
       } finally {
         setLoading(false);
       }
@@ -58,8 +61,8 @@ const DetalheOrdem: React.FC = () => {
             <Text style={styles.text}>Cidade: {ordem.cidade}, {ordem.uf}</Text>
           </View>
 
-          {/* <FormularioOrdem orderServiceId={ordem.id} /> */}
-          {/* <Comissionamento orderServiceId={ordem.id} /> */}
+          <FormularioOrdem orderServiceId={ordem.id} />
+          <Comissionamento orderServiceId={ordem.id} />
           <Procedimento orderServiceId={ordem.id} />
         </>
       ) : (

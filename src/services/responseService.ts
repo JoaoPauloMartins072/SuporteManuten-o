@@ -52,7 +52,7 @@ export const fetchQuizReportResponses = async (orderServiceId: number) => {
   }
 };
 
-export const fetchQuizResponsesProcedimento = async (orderServiceId) => {
+export const fetchQuizResponsesProcedimento = async (orderServiceId: number) => {
   try {
       // Mudança para GET e usando como query parameter
       const response = await api.get(`/quizReportResponses`, {

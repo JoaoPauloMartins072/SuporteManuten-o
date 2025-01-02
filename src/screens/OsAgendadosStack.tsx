@@ -3,7 +3,7 @@ import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import OsAgendados from '../screens/OsAgendados';
 import DetalheOrdem from '../screens/DetalheOrdem';
-import { OsAgendadosStackParamList } from '../types/interfaces/RootStackParamList';
+import { OsAgendadosStackParamList } from '../types/interfaces/NavigationTypes.ts';
 
 // Define o tipo das rotas no Stack
 

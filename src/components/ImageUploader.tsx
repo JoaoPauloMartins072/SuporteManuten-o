@@ -19,7 +19,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
 
   useEffect(() => {
-    setImageUris(imagensUris);
+    setImageUris(imagensUris || []);
   }
   , [imagensUris]);
 

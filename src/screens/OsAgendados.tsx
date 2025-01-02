@@ -2,11 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Button } from 'react-native';
 import { FlatList } from 'react-native';
 import { NavigationProp, useNavigation } from '@react-navigation/native';
-import { RootStackParamList } from '../types/NavigationTypes';
 import { IAgendamento } from '../types/interfaces/IAgendamento';
 import { fetchSchedule } from '../services/orderService';
 import { formatDate } from '../utils/date-utils';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import { RootStackParamList } from '../types/interfaces/NavigationTypes.ts';
 
 const OsAgendados: React.FC = () => {
   const [ordens, setOrdensDeServico] = useState<IAgendamento[]>([]);

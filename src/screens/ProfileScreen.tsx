@@ -7,12 +7,12 @@ const ProfileScreen = () => {
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [isUploaderVisible, setIsUploaderVisible] = useState(false);
 
-  const handlePhotoUpload = (imageBlob: Blob) => {
-    const imageUri = URL.createObjectURL(imageBlob);
+  const handlePhotoUpload = (imageUri: string) => {
     setProfileImage(imageUri);
     setIsUploaderVisible(false);
-  };
+};
 
+  
   const openUploader = () => {
     setIsUploaderVisible(true);
   };
@@ -60,8 +60,8 @@ const ProfileScreen = () => {
 
       {/* Modal do ImageUploader para selecionar/capturar nova imagem de perfil */}
       <Modal visible={isUploaderVisible} animationType="slide">
-        <ImageUploader onUpload={handlePhotoUpload} />
-        <TouchableOpacity onPress={closeUploader} style={styles.closeUploaderButton}>
+      <ImageUploader onUpload={handlePhotoUpload} onDelete={() => {}} imagensUris={[]} />
+      <TouchableOpacity onPress={closeUploader} style={styles.closeUploaderButton}>
           <Text style={styles.closeUploaderButtonText}>Fechar</Text>
         </TouchableOpacity>
       </Modal>

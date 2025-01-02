@@ -11,7 +11,10 @@ export const fetchQuizData = async (): Promise<QuizApiResponse> => {
     const response = await api.get<QuizApiResponse>(`/quiz/all?pageNumber=1&pageSize=40`);
     return response.data;
   } catch (error) {
-    console.error('Erro ao buscar ordens de serviço:', error.response || error);
+    if (error instanceof Error) {
+      console.error('Erro ao buscar ordens de serviço:', error.message);
+    }
+    
 
     throw new Error('Erro ao buscar dados do quiz');
   }

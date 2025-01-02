@@ -1,24 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, TouchableOpacity, StyleSheet, Image } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialIcons';
+import { View, Text, Button, StyleSheet } from 'react-native';
 import { colors } from '../../assets/theme';
 import ImageUploader from './ImageUploader';
 import { TextInput } from 'react-native-gesture-handler';
-import { ProcedimentoProps } from '../types/interfaces/ProcedimentoInterfaces';
+import { ProcedimentoProps, QuizImageItem, Response, PerguntaImagem, FormattedResponse } from '../types/interfaces/ProcedimentoInterfaces';
+
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { fetchQuizImages, fetchQuizImageUrl } from '../services/quizService';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PerguntaImagem } from '../types/interfaces/FormularioInterfaces';
+
+
+
+
 
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
-    const [quizItems, setQuizItems] = useState([]);
+    const [quizItems, setQuizItems] = useState<QuizImageItem[]>([]);
     const [saveStatus, setSaveStatus] = useState({});
-    const [formData, setFormData] = useState({});
+    const [formData, setFormData] = useState<Record<number, { comentario?: string; imagens?: string[] }>>({});
     const [loading, setLoading] = useState(true);
     const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
     const [renderedImages, setRenderedImages] = useState<Record<number, string>>({}); // Armazena URLs das imagens
     const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
+
 
     useEffect(() => {
         const loadQuizData = async () => {
@@ -30,32 +33,41 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 const responses = await fetchQuizResponsesProcedimento(orderServiceId);
 
                 if (responses) {
-                    const formattedResponses = responses.reduce((acc, response) => {
-                        acc[response.quizReportId] = {
-                            comentario: response.observacao,
-                            imagens: response.imagens || []
-                        };
-                        return acc;
-                    }, {});
 
+                    const responses: Response[] = await fetchQuizResponsesProcedimento(orderServiceId);
+                    const formattedResponses = responses.reduce<Record<number, { comentario?: string; imagens?: string[] }>>(
+                        (acc, response) => {
+                            acc[response.quizReportId] = {
+                                comentario: response.observacao || undefined, // Transformar `null` em `undefined`
+                                imagens: response.imagens?.map((img) => String(img.id)) || [],
+                            };
+                            return acc;
+                        },
+                        {}
+                    );
+                    
+                      
+                      setFormData(formattedResponses);
+                      
                     const fetchImagePromises: Promise<PerguntaImagem>[] = [];
                       
                     // Pré-carregar URLs das imagens
                     for (const response of responses) {
                         if (response.imagens && response.imagens.length > 0) {
-                            for (const image of response.imagens) {
-                            // Acumula as promessas de fetchImage
+                          for (const image of response.imagens) {
                             fetchImagePromises.push(
-                                fetchQuizImageUrl(image.id).then((imagemUrl) => ({
-                                idPergunta: response.quizReportId,
-                                imagemUri: imagemUrl,
+                                fetchQuizImageUrl(String(image.id)).then((imagemUrl) => ({
+                                    idPergunta: response.quizReportId,
+                                    imagemUri: imagemUrl,
                                 }))
                             );
-                            }
+                            
+                          }
                         }
-                    }
+                      }
+                      
 
-                    setFormData(formattedResponses);
+                      setFormData(formattedResponses);
                     
                     // Aguarda todas as promessas concluírem
                     const perguntasImagensQuiz = await Promise.all(fetchImagePromises);

@@ -134,7 +134,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
           resposta.observacao,
           resposta.reprovacao,
           resposta.response,
-          resposta.ArquivosUri
+          resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
         );
         setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
       } catch (error) {

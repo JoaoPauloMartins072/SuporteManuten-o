@@ -1,9 +1,9 @@
-import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { ReactNode } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { colors } from '../../assets/theme';
 
-const CustomScrollView = ({ children }) => {
+const CustomScrollView: React.FC<{ children: ReactNode }> = ({ children }) => {
   return (
     <GestureHandlerRootView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollView}>

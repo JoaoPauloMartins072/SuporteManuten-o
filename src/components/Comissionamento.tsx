@@ -6,14 +6,20 @@ import { colors } from '../../assets/theme';
 import { ComissionamentoProps } from '../types/interfaces/ComissionamentoPropsInterfaces';
 import { fetchComissionamentoResponses, enviarRespostasComissionamento } from '../services/responseService';
 import { fetchQuizImages } from '../services/quizService';
+import { QuizImageItem } from '../types/interfaces/ProcedimentoInterfaces';
 
 const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => {
-  const [quizItems, setQuizItems] = useState([]);
+  const [quizItems, setQuizItems] = useState<QuizImageItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [formData, setFormData] = useState({});
-  const [saveStatus, setSaveStatus] = useState({});
+  const [formData, setFormData] = useState<{ [key: number]: string }>({});
+  const [saveStatus, setSaveStatus] = useState<Record<number, boolean>>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
-
+  const colors = {
+    primary: '#000',
+    secondary: '#fff',
+    success: '#0f0', // Adiciona sucesso
+  };
+  
   useEffect(() => {
     const loadQuizData = async () => {
       setLoading(true);
@@ -86,7 +92,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         <View style={styles.titleContainer}>
           <Text style={styles.title}>{quizItems.find(item => item.id === 1)?.pergunta}</Text>
           <TouchableOpacity onPress={() => handleSectionSubmit(1)}>
-            <Icon name="save" size={20} color={saveStatus[1] ? colors.success : colors.secondary} />
+          <Icon name="save" size={20} color={saveStatus[1] ? colors.success : colors.secondary} />
           </TouchableOpacity>
         </View>
         {quizItems.filter(item => item.idPai === 1).map((item) => (

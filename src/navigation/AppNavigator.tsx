@@ -2,7 +2,6 @@
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createDrawerNavigator } from '@react-navigation/drawer';
-import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import OsAgendados from '../screens/OsAgendados';
@@ -10,11 +9,11 @@ import DetalheOrdem from '../screens/DetalheOrdem';
 import LoginScreen from '../screens/LoginScreen';
 import LogoutScreen from '../screens/LogoutScreen';
 import { useAuth } from '../context/AuthContext';
-import { RootStackParamList } from '../types/interfaces/RootStackParamList';
+import { DrawerParamList, RootStackParamList } from '../types/interfaces/NavigationTypes.ts';
 
 // Criação dos stacks e drawer
 const Stack = createStackNavigator<RootStackParamList>();
-const Drawer = createDrawerNavigator();
+const Drawer = createDrawerNavigator<DrawerParamList>();
 
 function MainStack() {
   return (
@@ -47,7 +46,7 @@ function MainStack() {
 
 function DrawerNavigator() {
   return (
-    <Drawer.Navigator 
+    <Drawer.Navigator
       initialRouteName="Ordem de Serviços Agendados"
       screenOptions={{
         drawerStyle: {
@@ -72,6 +71,7 @@ function DrawerNavigator() {
     </Drawer.Navigator>
   );
 }
+
 
 export default function AppNavigator() {
   const { isAuthenticated } = useAuth();

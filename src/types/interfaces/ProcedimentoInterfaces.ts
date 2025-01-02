@@ -9,10 +9,33 @@ export interface QuizImagesResponse {
 
 export interface QuizImageItem {
   id: number;
-  url: string;          // URL da imagem
-  descricao: string;     // Descrição da imagem
-  obrigatorio: boolean;  // Se a imagem é obrigatória
+  idPai: number | null;
+  pergunta: string;
 }
 
-//Referente ao Quiz Response
 
+export interface ProcedimentoProps {
+  orderServiceId: number;
+}
+
+export interface QuizImageItem {
+  id: number;
+  idPai: number | null;
+  pergunta: string;
+}
+
+export interface Response {
+  quizReportId: number;
+  observacao: string | null;
+  imagens?: { id: number }[];
+}
+
+export interface FormattedResponse {
+  comentario?: string;
+  imagens?: string[];
+}
+
+export interface PerguntaImagem {
+  idPergunta: number;
+  imagemUri: string;
+}
