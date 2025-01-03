@@ -1,44 +1,41 @@
+// Versão Antiga do Componente Procedimento
+
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, StyleSheet } from 'react-native';
+import { View, Text, Button, TextInput, StyleSheet } from 'react-native';
 import { colors } from '../../assets/theme';
 import ImageUploader from './ImageUploader';
-import { TextInput } from 'react-native-gesture-handler';
-import { ProcedimentoProps, QuizImageItem, Response, PerguntaImagem, FormattedResponse } from '../types/interfaces/ProcedimentoInterfaces';
+import { ProcedimentoProps, QuizImageItem, PerguntaImagem } from '../types/interfaces/ProcedimentoInterfaces';
+import { Response } from '../types/interfaces/ResponseInterface';
 
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { fetchQuizImages, fetchQuizImageUrl } from '../services/quizService';
 
-
-
-
-
-
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     const [quizItems, setQuizItems] = useState<QuizImageItem[]>([]);
-    const [saveStatus, setSaveStatus] = useState({});
     const [formData, setFormData] = useState<Record<number, { comentario?: string; imagens?: string[] }>>({});
     const [loading, setLoading] = useState(true);
-    const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
-    const [renderedImages, setRenderedImages] = useState<Record<number, string>>({}); // Armazena URLs das imagens
-    const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
-
+    const [submittedItems, setSubmittedItems] = useState<number[]>([]);
+    const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
 
     useEffect(() => {
         const loadQuizData = async () => {
             try {
+                console.log("Carregando itens do quiz...");
                 const data = await fetchQuizImages();
+                console.log("Itens do quiz carregados:", data);
                 setQuizItems(data.items);
 
                 // Buscar respostas previamente enviadas
-                const responses = await fetchQuizResponsesProcedimento(orderServiceId);
+                console.log("Buscando respostas previamente enviadas...");
+                const responses: Response[] = await fetchQuizResponsesProcedimento(orderServiceId);
+                console.log("Respostas recebidas da API:", responses);
 
                 if (responses) {
-
-                    const responses: Response[] = await fetchQuizResponsesProcedimento(orderServiceId);
                     const formattedResponses = responses.reduce<Record<number, { comentario?: string; imagens?: string[] }>>(
-                        (acc, response) => {
+                        (acc, response: Response) => {
+                            console.log("Processando resposta no reduce:", response);
                             acc[response.quizReportId] = {
-                                comentario: response.observacao || undefined, // Transformar `null` em `undefined`
+                                comentario: response.observacao || undefined,
                                 imagens: response.imagens?.map((img) => String(img.id)) || [],
                             };
                             return acc;
@@ -46,34 +43,28 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         {}
                     );
                     
-                      
-                      setFormData(formattedResponses);
-                      
-                    const fetchImagePromises: Promise<PerguntaImagem>[] = [];
-                      
-                    // Pré-carregar URLs das imagens
-                    for (const response of responses) {
-                        if (response.imagens && response.imagens.length > 0) {
-                          for (const image of response.imagens) {
-                            fetchImagePromises.push(
-                                fetchQuizImageUrl(String(image.id)).then((imagemUrl) => ({
-                                    idPergunta: response.quizReportId,
-                                    imagemUri: imagemUrl,
-                                }))
-                            );
-                            
-                          }
-                        }
-                      }
-                      
+                    console.log("Respostas formatadas:", formattedResponses);
+                    setFormData(formattedResponses);
 
-                      setFormData(formattedResponses);
-                    
-                    // Aguarda todas as promessas concluírem
+                    // Pré-carregar URLs das imagens
+                    console.log("Pré-carregando URLs das imagens...");
+                    const fetchImagePromises: Promise<PerguntaImagem>[] = responses.flatMap((response: Response) =>
+                        response.imagens?.map(async (image) => {
+                            try {
+                                console.log(`Buscando URL para a imagem ID: ${image.id}`);
+                                const imagemUri = await fetchQuizImageUrl(String(image.id));
+                                return { idPergunta: response.quizReportId, imagemUri };
+                            } catch (error) {
+                                console.error(`Erro ao carregar URL da imagem ${image.id}:`, error);
+                                return { idPergunta: response.quizReportId, imagemUri: '' };
+                            }
+                        }) || []
+                    );
+
                     const perguntasImagensQuiz = await Promise.all(fetchImagePromises);
+                    console.log("URLs das imagens carregadas:", perguntasImagensQuiz);
                     setPerguntaImagens(perguntasImagensQuiz);
                 }
-
             } catch (error) {
                 console.error('Erro ao buscar dados do quiz:', error);
             } finally {
@@ -84,17 +75,18 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         loadQuizData();
     }, [orderServiceId]);
 
-
     const handleSectionSubmit = async (parentId: number) => {
         try {
-            console.log(parentId)
-            console.log(perguntaImagens)
-            const respostas = quizItems
-                .filter(item => item.idPai === parentId)
-                .map((item) => {
-                    const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === item.id);
+            console.log("ID do Pai:", parentId);
+            console.log("Imagens associadas antes do envio:", perguntaImagens);
 
-                    const imagensUri = perguntas.filter((pergunta) => item.id == pergunta.idPergunta).map((pergunta) => pergunta.imagemUri);
+            const respostas = quizItems
+                .filter((item) => item.idPai === parentId)
+                .map((item) => {
+                    const imagensAssociadas = perguntaImagens.filter((p) => p.idPergunta === item.id);
+                    const imagensUri = imagensAssociadas.map((p) => p.imagemUri);
+
+                    console.log(`Item ${item.id} - Imagens associadas para envio:`, imagensUri);
 
                     return {
                         orderServiceId: orderServiceId,
@@ -103,27 +95,35 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         arquivos: imagensUri,
                     };
                 });
-            
+
+            console.log("Respostas formatadas para envio:", respostas);
+
             await enviarRespostasQuiz(orderServiceId, respostas);
-            setSubmittedItems((prev) => [...prev, parentId]); // Atualiza o estado para indicar que foi enviado
+            setSubmittedItems((prev) => [...prev, parentId]);
         } catch (error) {
-            console.error('Erro ao enviar respostas:', error);
+            console.error("Erro ao enviar respostas:", error);
         }
     };
 
     const handleImageUpload = (itemId: number, imagemUri: string) => {
-        setPerguntaImagens((prevPerguntaImagens) => [
-            ...prevPerguntaImagens,
-            { idPergunta: itemId, imagemUri }
+        console.log("Upload de imagem:", { itemId, imagemUri });
+        setPerguntaImagens((prev) => [
+            ...prev.filter((img) => img.idPergunta !== itemId),
+            { idPergunta: itemId, imagemUri },
         ]);
+        console.log("Estado atualizado de perguntaImagens após upload:", perguntaImagens);
     };
 
     const handleImageDelete = (itemId: number, imageUri: string) => {
-        setPerguntaImagens((prevPerguntaImagens) => prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imageUri && pergunta.idPergunta == itemId));
+        console.log("Deletando imagem:", { itemId, imageUri });
+        setPerguntaImagens((prevPerguntaImagens) =>
+            prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imageUri && pergunta.idPergunta === itemId)
+        );
+        console.log("Estado atualizado de perguntaImagens após deleção:", perguntaImagens);
     };
 
     const renderItems = (parentId: number) => {
-        const parentItems = quizItems.filter(item => item.idPai === parentId);
+        const parentItems = quizItems.filter((item) => item.idPai === parentId);
         if (parentItems.length === 0) return null;
 
         return parentItems.map((item) => (
@@ -136,17 +136,16 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         ...prevState,
                         [item.id]: { ...prevState[item.id], comentario: text },
                     }))}
-                    value={formData[item.id]?.comentario || ''} // Garante que o valor seja uma string, não undefined
+                    value={formData[item.id]?.comentario || ''}
                 />
-
-                {/* Renderizar Imagens Existentes */}
-               
-                {/* Image Uploader para novas imagens */}
-                <ImageUploader
-                    imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === item.id).map((pergunta) => pergunta.imagemUri || '')}
+               <ImageUploader
+                    imagensUris={perguntaImagens
+                        .filter((pergunta) => pergunta.idPergunta === item.id)
+                        .map((pergunta) => pergunta.imagemUri)}
                     onUpload={(image) => handleImageUpload(item.id, image)}
                     onDelete={(image) => handleImageDelete(item.id, image)}
                 />
+
             </View>
         ));
     };
@@ -154,7 +153,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     return (
         <View style={styles.itemContainer}>
             {quizItems
-                .filter(item => item.idPai === null && item.id !== 1 && item.id !== 6)
+                .filter((item) => item.idPai === null && item.id !== 1 && item.id !== 6)
                 .map((parent) => (
                     <View key={parent.id} style={styles.parentContainer}>
                         <View style={styles.titleContainer}>
@@ -166,7 +165,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                                 title={`Enviar`}
                                 onPress={() => {
                                     console.log('Enviando respostas do quiz:', parent);
-                                    handleSectionSubmit(parent.id)
+                                    handleSectionSubmit(parent.id);
                                 }}
                                 color={colors.primary}
                             />
@@ -181,6 +180,9 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         </View>
     );
 };
+
+
+
 
 const styles = StyleSheet.create({
     itemContainer: {

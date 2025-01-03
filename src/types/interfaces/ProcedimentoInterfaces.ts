@@ -24,12 +24,6 @@ export interface QuizImageItem {
   pergunta: string;
 }
 
-export interface Response {
-  quizReportId: number;
-  observacao: string | null;
-  imagens?: { id: number }[];
-}
-
 export interface FormattedResponse {
   comentario?: string;
   imagens?: string[];

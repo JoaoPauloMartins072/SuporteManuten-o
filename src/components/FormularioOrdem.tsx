@@ -22,7 +22,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       setResultado(quizData || { items: [], resultado: '' });
   
       const savedResponses = await fetchSavedResponses(orderServiceId);
-  
+      console.log("Respostas salvas (incluindo imagens):", savedResponses);
+
       const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
         acc[response.quizId] = {
           text: response.observacao || '',
@@ -40,6 +41,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         if (response.imagens && response.imagens.length > 0) {
           for (const image of response.imagens) {
             // Acumula as promessas de fetchImage
+            console.log("Carregando imagem com ID:", image.id);
             fetchImagePromises.push(
               fetchImage(image.id).then((imagemUrl) => ({
                 idPergunta: response.quizId,
@@ -55,6 +57,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   
       setPerguntaImagens(perguntasImagensQuiz);
       setFormData(initialFormData);
+      console.log("URLs das imagens carregadas:", perguntasImagensQuiz);
+
     } catch (err) {
       console.error('Erro ao carregar perguntas:', err);
       setError('Erro ao carregar perguntas do formulário.');

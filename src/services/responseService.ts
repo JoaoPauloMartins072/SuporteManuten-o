@@ -1,13 +1,12 @@
-
-//Referente ao comissionamento
 import api from './api';
 import mime from "mime";
 
 export const enviarRespostasComissionamento = async (ordemServicoId: number, dados: any): Promise<void> => {
   try {
     const response = await api.post('/orderServiceResponse/create', dados);
+    console.log('Respostas de comissionamento enviadas com sucesso:', response.data);
   } catch (error) {
-    console.error('Erro ao enviar respostas:', error);
+    console.error('Erro ao enviar respostas de comissionamento:', error);
     throw error;
   }
 };
@@ -20,13 +19,14 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
       formData.append("QuizReportId", resposta.quizReportId.toString());
       formData.append("Observacao", resposta.observacao || '');
 
-      resposta.arquivos.forEach(async (uri: string, index: number) => {
-        const newImageUri = "file:///" + uri.split("file:/").join("");
+      resposta.arquivos.forEach((uri: string, index: number) => {
+        const newImageUri = "file://" + uri.split("file:/").join("");
         formData.append('Arquivos', {
           uri: newImageUri,
-          type: mime.getType(newImageUri),
+          type: mime.getType(newImageUri) || 'application/octet-stream',
           name: newImageUri.split("/").pop(),
-        } as any); // Ignora o erro de tipo aqui
+        } as any);
+        console.log("Adicionando arquivo ao FormData:", uri);
       });
 
       const response = await api.post('/quizReportResponses/create', formData, {
@@ -37,7 +37,7 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
       console.log('Dados enviados com sucesso:', response.data);
     }
   } catch (error) {
-    console.error('Erro ao enviar respostas:', error);
+    console.error('Erro ao enviar respostas do quiz:', error);
     throw error;
   }
 };
@@ -45,36 +45,36 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
 export const fetchQuizReportResponses = async (orderServiceId: number) => {
   try {
     const response = await api.get(`/quizReportResponses/${orderServiceId}`);
+    console.log('Respostas do quiz carregadas:', response.data);
     return response.data; // Certifique-se de que o backend retorna as respostas no formato correto
   } catch (error) {
-    console.error('Erro ao buscar respostas:', error);
+    console.error('Erro ao buscar respostas do quiz:', error);
     throw error;
   }
 };
 
 export const fetchQuizResponsesProcedimento = async (orderServiceId: number) => {
   try {
-      // Mudança para GET e usando como query parameter
       const response = await api.get(`/quizReportResponses`, {
           params: {
               orderServiceId: orderServiceId,
           }
       });
 
+      console.log('Respostas do procedimento carregadas:', response.data);
       return response.data;
   } catch (error) {
-      console.error('Erro ao buscar respostas do quiz:', error);
+      console.error('Erro ao buscar respostas do procedimento:', error);
       throw error;
   }
 };
-
 
 export const fetchComissionamentoResponses = async (orderServiceId: number): Promise<any> => {
   try {
     const response = await api.get(`/orderServiceResponse/${orderServiceId}`);
     const data = response.data;
+    console.log("Respostas de comissionamento carregadas:", data);
 
-    // Transformar os dados recebidos no formato necessário para os pickers, ignorando os campos que são títulos (1 e 6)
     return {
       2: data.instalacaoReportPadrao === true ? "OK" : data.instalacaoReportPadrao === false ? "N/OK" : "",
       3: data.checkListPreenchido === true ? "OK" : data.checkListPreenchido === false ? "N/OK" : "",
@@ -84,9 +84,7 @@ export const fetchComissionamentoResponses = async (orderServiceId: number): Pro
       8: data.testeRun === true ? "OK" : data.testeRun === false ? "N/OK" : "",
     };
   } catch (error) {
-    console.error("Erro ao buscar respostas do backend:", error);
+    console.error("Erro ao buscar respostas do comissionamento:", error);
     throw new Error("Erro ao buscar respostas do Comissionamento");
   }
 };
-
-

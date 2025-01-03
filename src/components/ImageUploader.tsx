@@ -1,3 +1,5 @@
+// Versão Antiga do Componente ImageUploader
+
 import React, { useEffect, useState } from 'react';
 import { 
   View, 
@@ -19,17 +21,24 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
 
   useEffect(() => {
-    setImageUris(imagensUris || []);
-  }
-  , [imagensUris]);
+    if (JSON.stringify(imageUris) !== JSON.stringify(imagensUris)) {
+        setImageUris(imagensUris || []);
+    }
+}, [imagensUris]);
+
 
   const handlePhotoTaken = async (uri: string) => {
+    if (!uri) {
+        console.error("URI inválida capturada:", uri);
+        return;
+    }
+    console.log("Imagem capturada:", uri); // Verifique se a URI está correta
     setImageUris((prev) => [...prev, uri]);
-
-    onUpload(uri); // Passa o Blob ou File para a função onUpload
-
+    onUpload(uri);
     setIsCameraOpen(false);
-  };
+};
+
+
 
   const handlePhotoDeleted = (uri: string) => {
     setImageUris((prev) => prev.filter((item) => item !== uri))
