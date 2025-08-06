@@ -7,9 +7,8 @@ import CustomScrollView from '../components/CustomScrollView';
 import Procedimento from '../components/Procedimento';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { fetchOrderDetails } from '../services/orderService';
-import { RootStackParamList } from '../types/interfaces/NavigationTypes.ts';
+import { RootStackParamList } from '../types/interfaces/NavigationTypes';
 import { useError } from '../context/ErrorContext';
-
 
 const DetalheOrdem: React.FC = () => {
   const route = useRoute();
@@ -61,8 +60,8 @@ const DetalheOrdem: React.FC = () => {
             <Text style={styles.text}>Cidade: {ordem.cidade}, {ordem.uf}</Text>
           </View>
 
-          {/* <FormularioOrdem orderServiceId={ordem.id} /> */}
-          {/* <Comissionamento orderServiceId={ordem.id} /> */}
+          <FormularioOrdem orderServiceId={ordem.id} />
+          <Comissionamento orderServiceId={ordem.id} /> 
           <Procedimento orderServiceId={ordem.id} />
         </>
       ) : (

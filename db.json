@@ -1,0 +1,48 @@
+{
+    "auth": [
+        {
+            "id": 1,
+            "email": "joao.paulo@ibasolutions.com.br",
+            "password": "Iba@2025",
+            "token": "fake-token-abc",
+            "name": "João Paulo"
+        }
+    ],
+    "orderService": [
+        {
+            "id": 1,
+            "cliente": "Maria Souza",
+            "endereco": "Rua das Flores, 123",
+            "descricao": "Troca de válvula",
+            "status": "Agendado"
+        },
+        {
+            "id": 2,
+            "cliente": "Carlos Silva",
+            "endereco": "Av. Brasil, 456",
+            "descricao": "Revisão completa",
+            "status": "Concluído"
+        }
+    ],
+    "schedulingMobile": [
+        {
+            "ordemServicoId": 1,
+            "ordemServicoNumero": "OS123",
+            "protocolo": "ABC123456",
+            "status": "Agendado",
+            "nomeCliente": "Maria Souza",
+            "endereco": "Rua das Flores, 123",
+            "dataAgendamento": "2025-08-01"
+        },
+        {
+            "ordemServicoId": 2,
+            "ordemServicoNumero": "OS124",
+            "protocolo": "XYZ987654",
+            "status": "Concluído",
+            "nomeCliente": "Carlos Silva",
+            "endereco": "Av. Brasil, 456",
+            "dataAgendamento": "2025-08-02"
+        }
+    ]
+
+}

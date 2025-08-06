@@ -6,7 +6,8 @@ import { IAgendamento } from '../types/interfaces/IAgendamento';
 import { fetchSchedule } from '../services/orderService';
 import { formatDate } from '../utils/date-utils';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
-import { RootStackParamList } from '../types/interfaces/NavigationTypes.ts';
+import { RootStackParamList } from '../types/interfaces/NavigationTypes';
+
 
 const OsAgendados: React.FC = () => {
   const [ordens, setOrdensDeServico] = useState<IAgendamento[]>([]);
@@ -41,10 +42,20 @@ const OsAgendados: React.FC = () => {
         setLoading(true);
 
         const schedules = await fetchSchedule();
+        console.log(" OS recebidas do backend:", schedules);
         setOrdensDeServico(schedules);
         setFilteredOrdens(schedules); // Inicializa sem filtro
+
+         if (Array.isArray(schedules)) {
+        setOrdensDeServico(schedules);
+        setFilteredOrdens(schedules);
+      } else {
+        console.error('Resposta da API não é um array:', schedules);
+        setFilteredOrdens([]);
+      }
+      
       } catch (err) {
-        console.error('❌ Erro ao carregar ordens de serviço:', err);
+        console.error(' Erro ao carregar ordens de serviço:', err);
         setError('Erro ao carregar ordens de serviço');
       } finally {
         setLoading(false);
@@ -95,10 +106,26 @@ const OsAgendados: React.FC = () => {
         onCancel={hideDatePicker}
       />
       <FlatList
-        data={filteredOrdens}
-        renderItem={renderItem}
-        keyExtractor={(item) => item.ordemServicoId.toString()}
-      />
+  data={Array.isArray(filteredOrdens)
+    ? filteredOrdens.filter(
+        (item) =>
+          item &&
+          item.ordemServicoId &&
+          item.ordemServicoNumero &&
+          item.protocolo &&
+          item.nomeCliente &&
+          item.endereco &&
+          item.dataAgendamento &&
+          item.status
+      )
+    : []} // se não for array, evita o crash
+  renderItem={renderItem}
+  keyExtractor={(item, index) =>
+    item?.ordemServicoId?.toString?.() ?? `ordem-${index}`
+  }
+/>
+
+
     </View>
   );
 };

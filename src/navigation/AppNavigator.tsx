@@ -9,7 +9,7 @@ import DetalheOrdem from '../screens/DetalheOrdem';
 import LoginScreen from '../screens/LoginScreen';
 import LogoutScreen from '../screens/LogoutScreen';
 import { useAuth } from '../context/AuthContext';
-import { DrawerParamList, RootStackParamList } from '../types/interfaces/NavigationTypes.ts';
+import { DrawerParamList, RootStackParamList } from '../types/interfaces/NavigationTypes';
 
 // Criação dos stacks e drawer
 const Stack = createStackNavigator<RootStackParamList>();
@@ -64,6 +64,7 @@ function DrawerNavigator() {
       <Drawer.Screen
         name="Ordem de Serviços Agendados"
         component={MainStack}
+        options={{ title: 'Ordem de Serviços Agendados' }}
       />
       <Drawer.Screen name="Profile" component={ProfileScreen} />
       <Drawer.Screen name="Settings" component={SettingsScreen} />

@@ -23,9 +23,9 @@ const removeToken = async () => {
 
 // Criação da instância Axios
 const api = axios.create({
-  //baseURL: 'https://0554-2804-7f0-b580-2c1e-b507-3181-c2a3-7c8d.ngrok-free.app/api/', // URL de produção
-  //baseURL: 'https://887c-179-94-30-154.ngrok-free.app/api', // URL de produção
-  baseURL: 'https://alltec.ibasolutions.com.br/alltec/api/', // URL de produção
+  //baseURL: 'https://0554-2804-7f0-b580-2c1e-b507-3181-c2a3-7c8d.ngrok-free.app/api/', // URL ngrokantigaexempl
+  //baseURL: 'https://97b93cbfa6a3.ngrok-free.app/api', // URL ngrok
+  baseURL: 'https://alltec.ibasolutions.com.br/alltec/api', // URL de produção
   timeout: 60000,
   headers: { 
     'Content-Type': 'application/json', 
@@ -37,6 +37,8 @@ const api = axios.create({
 api.interceptors.request.use(
   async (config) => {
     const token = await getToken();
+      console.log(" Token recuperado:", token); 
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
