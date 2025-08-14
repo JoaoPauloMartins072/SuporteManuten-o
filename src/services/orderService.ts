@@ -15,7 +15,7 @@ export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico
 // Busca os IDs das ordens de serviço agendadas
 export const fetchSchedule = async (): Promise<IAgendamento[]> => {
   try {
-    const response = await api.get<IAgendamento[]>(`/scheduling/all`);
+    const response = await api.get<IAgendamento[]>(`/scheduling/all/mobile`);
     console.log(" Conteúdo bruto da resposta:", response);
     return response.data
 
