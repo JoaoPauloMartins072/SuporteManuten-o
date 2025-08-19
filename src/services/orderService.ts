@@ -1,13 +1,36 @@
 import api from './api';
 import { OrdemDeServico, OrdemDeServicoApiResponse } from '../types/interfaces/OsAgendadosInterfaces';
 import { IAgendamento } from '../types/interfaces/IAgendamento';
+import { OfflineOrderService } from './offlineOrderService';
 
 // Busca detalhes de uma ordem específica
 export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico> => {
   try {
     const response = await api.get<OrdemDeServico>(`/orderService/${ordemId}`);
-    return response.data;
+    const orderData = response.data;
+    
+    // Salva no cache offline para uso futuro
+    await OfflineOrderService.saveOrderDetails(orderData);
+    
+    console.log('✅ Detalhes da OS carregados online e salvos offline', {
+      orderId: ordemId,
+      orderNumber: orderData.numeroOrdemServico
+    });
+    
+    return orderData;
   } catch (error) {
+    console.log('❌ Erro online, tentando carregar do cache offline...', { orderId: ordemId });
+    
+    // Se falhar online, tenta carregar do cache offline
+    const cachedOrder = await OfflineOrderService.getOrderDetails(ordemId);
+    if (cachedOrder) {
+      console.log('📱 OS carregada do cache offline', {
+        orderId: ordemId,
+        orderNumber: cachedOrder.numeroOrdemServico
+      });
+      return cachedOrder;
+    }
+    
     throw new Error(`Erro ao buscar detalhes da ordem ${ordemId}`);
   }
 };
@@ -16,10 +39,24 @@ export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico
 export const fetchSchedule = async (): Promise<IAgendamento[]> => {
   try {
     const response = await api.get<IAgendamento[]>(`/scheduling/all/mobile`);
-    console.log(" Conteúdo bruto da resposta:", response);
-    return response.data
-
+    const schedules = response.data;
+    
+    console.log("✅ Lista de OSs agendadas carregada online", { count: schedules.length });
+    
+    // Salva no cache offline para uso futuro
+    await OfflineOrderService.saveScheduledOrders(schedules);
+    
+    return schedules;
   } catch (error) {
+    console.log("❌ Erro online, tentando carregar do cache offline...");
+    
+    // Se falhar online, tenta carregar do cache offline
+    const cachedSchedules = await OfflineOrderService.getScheduledOrders();
+    if (cachedSchedules) {
+      console.log("📱 Lista de OSs carregada do cache offline", { count: cachedSchedules.length });
+      return cachedSchedules;
+    }
+    
     console.error("❌ Erro ao buscar IDs das ordens de serviço agendadas:", error);
     throw new Error('Erro ao buscar IDs das ordens de serviço agendadas');
   }

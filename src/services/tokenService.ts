@@ -5,6 +5,10 @@ export const getAuthToken = async () => {
     return token;
 }
 
+export const setAuthToken = async (token: string) => {
+    await AsyncStorage.setItem('token', token);
+}
+
 export const removeAuthToken = async () => {
     await AsyncStorage.removeItem('token');
 }

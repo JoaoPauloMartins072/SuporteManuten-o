@@ -3,8 +3,8 @@ import { View, Text, TextInput, StyleSheet, Pressable, Dimensions, Alert, Activi
 import { useAuth } from '../context/AuthContext';
 import { colors } from '../../assets/theme';
 import * as Animatable from 'react-native-animatable';
-import { isLogged, loginService, meAsync } from '../services/authService';
-import { removeAuthToken } from '../services/tokenService';
+import { isLogged, loginService, meAsync, logout } from '../services/authService';
+import { shouldLogSubCategory } from '../config/loggingConfig';
 
 const { width, height } = Dimensions.get('window');
 
@@ -15,6 +15,28 @@ const LoginScreen = () => {
   const [isLoading, setIsLoading] = useState(false); // Carregamento do botão de login
   const [isCheckingLogin, setIsCheckingLogin] = useState(true); // Carregamento inicial da validação
 
+  // Sistema de logging detalhado
+  const log = (message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
+    if (!shouldLogSubCategory('auth', 'login')) return;
+    
+    const timestamp = new Date().toISOString();
+    const prefix = `[LoginScreen] [${timestamp}]`;
+    
+    switch (type) {
+      case 'success':
+        console.log(`✅ ${prefix} ${message}`, data || '');
+        break;
+      case 'warning':
+        console.warn(`⚠️ ${prefix} ${message}`, data || '');
+        break;
+      case 'error':
+        console.error(`❌ ${prefix} ${message}`, data || '');
+        break;
+      default:
+        console.log(`ℹ️ ${prefix} ${message}`, data || '');
+    }
+  };
+
   const handleLogin = async () => {
     if (!email || !password) {
       Alert.alert('Erro', 'Por favor, preencha todos os campos.');
@@ -24,12 +46,28 @@ const LoginScreen = () => {
     setIsLoading(true);
 
     try {
+      log('🚀 Iniciando processo de login', { 
+        email,
+        timestamp: new Date().toISOString()
+      });
+
       const response = await loginService({ email, password }); // Chama o serviço de login
-      // Aqui você pode armazenar o token, se necessário
-      //console.log('Token recebido:', response.token);
+      
+      log('✅ Login bem-sucedido', { 
+        email,
+        userId: response?.user?.id ?? null,
+        timestamp: new Date().toISOString()
+      }, 'success');
+
       login(); // Atualiza o estado de autenticação
     } catch (error: any) {
-      Alert.alert('Erro de Autenticação', error.message);
+      log('❌ Erro no login', { 
+        error: error.message,
+        email,
+        timestamp: new Date().toISOString()
+      }, 'error');
+
+      Alert.alert('Erro de Autenticação', 'Verifique suas credenciais e tente novamente.');
     } finally {
       setIsLoading(false);
     }
@@ -38,21 +76,32 @@ const LoginScreen = () => {
   useEffect(() => {
     const checkLoginStatus = async () => {
       try {
+        log('🔍 Verificando status de login inicial', { timestamp: new Date().toISOString() });
+
         const logged = await isLogged();
         if (logged) {
+          log('✅ Usuário já logado, verificando dados', { timestamp: new Date().toISOString() });
+          
           const isMe = await meAsync();
           if (isMe) {
+            log('✅ Dados do usuário válidos, fazendo login automático', { timestamp: new Date().toISOString() }, 'success');
             login();
-          }
-          if(!isMe) {
-            removeAuthToken();
+          } else {
+            log('❌ Dados do usuário inválidos, realizando logout', { timestamp: new Date().toISOString() });
+            await logout();
             setIsCheckingLogin(false);
           }
+        } else {
+          log('ℹ️ Usuário não logado', { timestamp: new Date().toISOString() });
+          setIsCheckingLogin(false);
         }
       } catch (error) {
-        console.error('Erro ao verificar login:', error);
-      } finally {
-        setIsCheckingLogin(false); // Finaliza o carregamento inicial
+        log('❌ Erro ao verificar status de login', { 
+          error: error instanceof Error ? error.message : String(error),
+          timestamp: new Date().toISOString()
+        }, 'error');
+        
+        setIsCheckingLogin(false);
       }
     };
 

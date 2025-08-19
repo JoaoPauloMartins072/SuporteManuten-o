@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, TextInput, Switch, StyleSheet, Image } from 'react-native';
+import { View, Text, Button, TextInput, Switch, StyleSheet, Image, Alert } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import { colors } from '../../assets/theme';
 import { submitQuizResponse } from '../services/quizResponseService';
 import ImageUploader from './ImageUploader';
+import OfflineStatusBar from './OfflineStatusBar';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
+import { useOfflineMode } from '../hooks/useOfflineMode';
 
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<QuizApiResponse | null>(null);
@@ -14,6 +16,9 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
+  
+  // Hook para modo offline
+  const { saveOffline, isOnline, hasPendingItems } = useOfflineMode();
 
   const loadFormData = async () => {
     setLoading(true);
@@ -132,6 +137,31 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       };
 
       try {
+        // Se estiver offline, salvar localmente
+        if (!isOnline) {
+          const success = await saveOffline(
+            resposta.orderServiceId,
+            resposta.quizId,
+            resposta.response,
+            resposta.reprovacao,
+            resposta.observacao,
+            resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
+          );
+
+          if (success) {
+            setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+            Alert.alert(
+              'Salvo Offline',
+              'Dados salvos localmente. Serão sincronizados quando a conexão for restaurada.',
+              [{ text: 'OK' }]
+            );
+          } else {
+            Alert.alert('Erro', 'Falha ao salvar dados offline.');
+          }
+          return;
+        }
+
+        // Se estiver online, tentar enviar normalmente
         await submitQuizResponse(
           resposta.orderServiceId,
           resposta.quizId,
@@ -143,6 +173,33 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
       } catch (error) {
         console.error('Erro ao enviar dados:', error);
+        
+        // Se falhou online, tentar salvar offline
+        if (isOnline) {
+          Alert.alert(
+            'Falha na Conexão',
+            'Tentando salvar dados offline...',
+            [{ text: 'OK' }]
+          );
+
+          const success = await saveOffline(
+            resposta.orderServiceId,
+            resposta.quizId,
+            resposta.response,
+            resposta.reprovacao,
+            resposta.observacao,
+            resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
+          );
+
+          if (success) {
+            setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+            Alert.alert(
+              'Salvo Offline',
+              'Dados salvos localmente devido à falha na conexão.',
+              [{ text: 'OK' }]
+            );
+          }
+        }
       }
     }
   };
@@ -152,6 +209,9 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
   return (
     <View style={styles.container}>
+      {/* Barra de status offline */}
+      <OfflineStatusBar />
+      
       {resultado && resultado.items && (
         <View>
           {resultado.items

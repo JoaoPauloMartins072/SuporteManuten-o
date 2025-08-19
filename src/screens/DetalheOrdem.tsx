@@ -9,6 +9,7 @@ import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { fetchOrderDetails } from '../services/orderService';
 import { RootStackParamList } from '../types/interfaces/NavigationTypes';
 import { useError } from '../context/ErrorContext';
+import { useOfflineMode } from '../hooks/useOfflineMode';
 
 const DetalheOrdem: React.FC = () => {
   const route = useRoute();
@@ -19,6 +20,9 @@ const DetalheOrdem: React.FC = () => {
 
   const [ordem, setOrdem] = useState<OrdemDeServico | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  
+  // Inicializar modo offline
+  useOfflineMode();
 
   useEffect(() => {
     const loadOrderDetails = async () => {
@@ -40,9 +44,52 @@ const DetalheOrdem: React.FC = () => {
 
   React.useLayoutEffect(() => {
     if (ordem) {
-      navigation.setOptions({ title: `Ordem de Serviço Número: ${ordem.id}` });
+      // Modifica o header do Drawer para ser dinâmico
+      navigation.getParent()?.setOptions({
+        title: `Detalhes Ordem: OS ${ordem.numeroOrdemServico}`,
+        headerLeft: () => (
+          <View style={styles.headerLeftContainer}>
+            <Text 
+              style={styles.hamburgerIcon}
+              onPress={() => {
+                // @ts-ignore - Ignora o erro de tipo para openDrawer
+                navigation.getParent()?.openDrawer?.();
+              }}
+            >
+              ☰
+            </Text>
+            <Text 
+              style={styles.backButton}
+              onPress={handleBackPress}
+            >
+              ←
+            </Text>
+          </View>
+        ),
+      });
     }
   }, [navigation, ordem]);
+
+  // Restaura o header original quando sair da tela
+  useEffect(() => {
+    return () => {
+      // Restaura o header original do Drawer
+      navigation.getParent()?.setOptions({
+        title: 'Ordem de Serviços Agendados',
+        headerLeft: undefined, // Remove o botão voltar, volta o hamburger padrão
+      });
+    };
+  }, [navigation]);
+
+  // Também restaura quando navegar de volta
+  const handleBackPress = () => {
+    // Restaura o header antes de navegar
+    navigation.getParent()?.setOptions({
+      title: 'Ordem de Serviços Agendados',
+      headerLeft: undefined,
+    });
+    navigation.navigate('Ordem de Serviços Agendados');
+  };
 
   if (loading) return <Text>Carregando detalhes...</Text>;
 
@@ -72,6 +119,29 @@ const DetalheOrdem: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  // Estilos do header dinâmico
+  headerLeftContainer: {
+    marginLeft: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  hamburgerIcon: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: 'bold',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginRight: 5,
+  },
+  backButton: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: 'bold',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  
+  // Estilos existentes
   card: {
     backgroundColor: '#3f4a8e',
     padding: 20,

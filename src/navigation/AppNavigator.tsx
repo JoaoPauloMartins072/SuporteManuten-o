@@ -36,9 +36,9 @@ function MainStack() {
       <Stack.Screen
         name="DetalheOrdem"
         component={DetalheOrdem}
-        options={({ route }) => ({
-          title: `Detalhes da Ordem ${route.params.ordemId}`,
-        })}
+        options={{
+          headerShown: false, // Sem header do Stack, usa o do Drawer
+        }}
       />
     </Stack.Navigator>
   );
