@@ -4,6 +4,7 @@ import { QuizImagesResponse } from '../types/interfaces/ProcedimentoInterfaces';
 import * as FileSystem from 'expo-file-system';
 import { Platform } from 'react-native';
 import { OfflineQuizService } from './offlineQuizService';
+import OfflineResponseService from './offlineResponseService';
 
 import api from './api';
 
@@ -87,11 +88,49 @@ export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
 
 export const fetchSavedResponses = async (orderServiceId: number): Promise<any> => {
   try {
+    console.log('📡 [fetchSavedResponses] Tentando buscar respostas online...', {
+      orderServiceId,
+      timestamp: new Date().toISOString()
+    });
+
     const response = await api.get(`/quizResponse/searchOrderService?orderServiceId=${orderServiceId}`);
-    //console.log('Respostas salvas:', response.data); // Log da resposta da API
-    return response.data; // Retorna os dados da resposta
+    const responses = response.data;
+    
+    console.log('✅ [fetchSavedResponses] Respostas recebidas online:', {
+      orderServiceId,
+      responsesCount: responses?.length || 0,
+      timestamp: new Date().toISOString()
+    });
+
+    // ✅ SALVAR NO CACHE OFFLINE automaticamente
+    console.log('💾 [fetchSavedResponses] Salvando respostas no cache offline...');
+    await OfflineResponseService.saveResponses(orderServiceId, responses);
+    console.log('✅ [fetchSavedResponses] Respostas salvas no cache offline com sucesso!');
+
+    return responses;
   } catch (error) {
-    console.error('Erro ao buscar respostas salvas:', error);
+    console.log('❌ [fetchSavedResponses] Erro online, tentando carregar do cache offline...', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      orderServiceId,
+      timestamp: new Date().toISOString()
+    });
+
+    // ✅ SE FALHAR ONLINE, CARREGA DO CACHE OFFLINE
+    console.log('📱 [fetchSavedResponses] Verificando cache offline...');
+    const cachedResponses = await OfflineResponseService.getResponses(orderServiceId);
+    
+    if (cachedResponses) {
+      console.log('📱 [fetchSavedResponses] Respostas encontradas no cache offline:', {
+        orderServiceId,
+        responsesCount: cachedResponses.length,
+        timestamp: new Date().toISOString()
+      });
+      return cachedResponses;
+    } else {
+      console.log('❌ [fetchSavedResponses] Nenhuma resposta encontrada no cache offline');
+    }
+
+    console.error('❌ [fetchSavedResponses] Erro final:', error);
     throw new Error('Erro ao buscar respostas salvas');
   }
 };

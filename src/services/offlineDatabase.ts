@@ -1,3 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { shouldLogSubCategory } from '../config/loggingConfig';
+
 // VERSÃO TEMPORÁRIA - Sem dependências externas
 // TODO: Implementar com expo-sqlite após instalação
 
@@ -31,24 +34,9 @@ class OfflineDatabase {
 
   // Sistema de logging detalhado
   private log(message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') {
-    if (!this.debugMode) return;
+    if (!this.debugMode || !shouldLogSubCategory('offline', 'database')) return;
     
-    const timestamp = new Date().toISOString();
-    const prefix = `[OfflineDatabase] [${timestamp}]`;
-    
-    switch (type) {
-      case 'success':
-        console.log(`✅ ${prefix} ${message}`, data || '');
-        break;
-      case 'warning':
-        console.warn(`⚠️ ${prefix} ${message}`, data || '');
-        break;
-      case 'error':
-        console.error(`❌ ${prefix} ${message}`, data || '');
-        break;
-      default:
-        console.log(`ℹ️ ${prefix} ${message}`, data || '');
-    }
+    // Log silencioso - sem console
   }
 
   async initDatabase(): Promise<void> {

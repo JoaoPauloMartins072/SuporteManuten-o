@@ -27,22 +27,7 @@ export class SyncService {
   private log(message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') {
     if (!this.debugMode) return;
     
-    const timestamp = new Date().toISOString();
-    const prefix = `[SyncService] [${timestamp}]`;
-    
-    switch (type) {
-      case 'success':
-        console.log(`✅ ${prefix} ${message}`, data || '');
-        break;
-      case 'warning':
-        console.warn(`⚠️ ${prefix} ${message}`, data || '');
-        break;
-      case 'error':
-        console.error(`❌ ${prefix} ${message}`, data || '');
-        break;
-      default:
-        console.log(`ℹ️ ${prefix} ${message}`, data || '');
-    }
+    // Log silencioso - sem console
   }
 
   // Inicializar listener de rede
@@ -219,6 +204,6 @@ export class SyncService {
     });
   }
 }
-
 export const syncService = new SyncService();
 export default syncService;
+

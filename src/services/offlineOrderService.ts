@@ -9,42 +9,30 @@ const CACHE_KEYS = {
 };
 
 export class OfflineOrderService {
-  // Salva a lista de OSs agendadas offline
+  // Salvar lista de OSs agendadas offline
   static async saveScheduledOrders(orders: IAgendamento[]): Promise<void> {
     try {
       await AsyncStorage.setItem(CACHE_KEYS.SCHEDULED_ORDERS, JSON.stringify(orders));
       await AsyncStorage.setItem(CACHE_KEYS.LAST_SYNC, new Date().toISOString());
       
-      console.log('✅ Lista de OSs agendadas salva offline', {
-        count: orders.length,
-        timestamp: new Date().toISOString()
-      });
+      // Log silencioso - sem console
     } catch (error) {
-      console.log('❌ Erro ao salvar OSs agendadas offline', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        timestamp: new Date().toISOString()
-      });
+      // Log silencioso - sem console
     }
   }
 
-  // Carrega a lista de OSs agendadas do cache offline
+  // Carregar lista de OSs agendadas do cache offline
   static async getScheduledOrders(): Promise<IAgendamento[] | null> {
     try {
       const cached = await AsyncStorage.getItem(CACHE_KEYS.SCHEDULED_ORDERS);
       if (cached) {
         const orders = JSON.parse(cached) as IAgendamento[];
-        console.log('📱 Lista de OSs carregada do cache offline', {
-          count: orders.length,
-          timestamp: new Date().toISOString()
-        });
+        // Log silencioso - sem console
         return orders;
       }
       return null;
     } catch (error) {
-      console.log('❌ Erro ao carregar OSs do cache offline', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        timestamp: new Date().toISOString()
-      });
+      // Log silencioso - sem console
       return null;
     }
   }
@@ -55,17 +43,9 @@ export class OfflineOrderService {
       const key = `${CACHE_KEYS.ORDER_DETAILS}_${order.id}`;
       await AsyncStorage.setItem(key, JSON.stringify(order));
       
-      console.log('✅ Detalhes da OS salva offline', {
-        orderId: order.id,
-        orderNumber: order.numeroOrdemServico,
-        timestamp: new Date().toISOString()
-      });
+      // Log silencioso - sem console
     } catch (error) {
-      console.log('❌ Erro ao salvar detalhes da OS offline', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        orderId: order.id,
-        timestamp: new Date().toISOString()
-      });
+      // Log silencioso - sem console
     }
   }
 
@@ -76,20 +56,12 @@ export class OfflineOrderService {
       const cached = await AsyncStorage.getItem(key);
       if (cached) {
         const order = JSON.parse(cached) as OrdemDeServico;
-        console.log('📱 Detalhes da OS carregados do cache offline', {
-          orderId: order.id,
-          orderNumber: order.numeroOrdemServico,
-          timestamp: new Date().toISOString()
-        });
+        // Log silencioso - sem console
         return order;
       }
       return null;
     } catch (error) {
-      console.log('❌ Erro ao carregar detalhes da OS do cache offline', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        orderId,
-        timestamp: new Date().toISOString()
-      });
+      // Log silencioso - sem console
       return null;
     }
   }
@@ -144,15 +116,9 @@ export class OfflineOrderService {
       
       await AsyncStorage.multiRemove(offlineKeys);
       
-      console.log('🗑️ Cache offline das OSs limpo', {
-        keysRemoved: offlineKeys.length,
-        timestamp: new Date().toISOString()
-      });
+      // Log silencioso - sem console
     } catch (error) {
-      console.log('❌ Erro ao limpar cache offline das OSs', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        timestamp: new Date().toISOString()
-      });
+      // Log silencioso - sem console
     }
   }
 }

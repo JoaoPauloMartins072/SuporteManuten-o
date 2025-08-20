@@ -42,7 +42,6 @@ const OsAgendados: React.FC = () => {
         setLoading(true);
 
         const schedules = await fetchSchedule();
-        console.log(" OS recebidas do backend:", schedules);
         setOrdensDeServico(schedules);
         setFilteredOrdens(schedules); // Inicializa sem filtro
 
@@ -50,12 +49,10 @@ const OsAgendados: React.FC = () => {
         setOrdensDeServico(schedules);
         setFilteredOrdens(schedules);
       } else {
-        console.error('Resposta da API não é um array:', schedules);
         setFilteredOrdens([]);
       }
       
       } catch (err) {
-        console.error(' Erro ao carregar ordens de serviço:', err);
         setError('Erro ao carregar ordens de serviço');
       } finally {
         setLoading(false);

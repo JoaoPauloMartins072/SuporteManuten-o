@@ -18,10 +18,10 @@ const LoginScreen = () => {
   // Sistema de logging detalhado
   const log = (message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
     if (!shouldLogSubCategory('auth', 'login')) return;
-    
+
     const timestamp = new Date().toISOString();
     const prefix = `[LoginScreen] [${timestamp}]`;
-    
+
     switch (type) {
       case 'success':
         console.log(`✅ ${prefix} ${message}`, data || '');
@@ -46,22 +46,15 @@ const LoginScreen = () => {
     setIsLoading(true);
 
     try {
-      log('🚀 Iniciando processo de login', { 
-        email,
-        timestamp: new Date().toISOString()
-      });
+
 
       const response = await loginService({ email, password }); // Chama o serviço de login
-      
-      log('✅ Login bem-sucedido', { 
-        email,
-        userId: response?.user?.id ?? null,
-        timestamp: new Date().toISOString()
-      }, 'success');
+
+
 
       login(); // Atualiza o estado de autenticação
     } catch (error: any) {
-      log('❌ Erro no login', { 
+      log('❌ Erro no login', {
         error: error.message,
         email,
         timestamp: new Date().toISOString()
@@ -76,31 +69,28 @@ const LoginScreen = () => {
   useEffect(() => {
     const checkLoginStatus = async () => {
       try {
-        log('🔍 Verificando status de login inicial', { timestamp: new Date().toISOString() });
+        // Log silencioso - sem console
 
         const logged = await isLogged();
         if (logged) {
-          log('✅ Usuário já logado, verificando dados', { timestamp: new Date().toISOString() });
-          
+          // Log silencioso - sem console
+
           const isMe = await meAsync();
           if (isMe) {
-            log('✅ Dados do usuário válidos, fazendo login automático', { timestamp: new Date().toISOString() }, 'success');
+            // Log silencioso - sem console
             login();
           } else {
-            log('❌ Dados do usuário inválidos, realizando logout', { timestamp: new Date().toISOString() });
+            // Log silencioso - sem console
             await logout();
             setIsCheckingLogin(false);
           }
         } else {
-          log('ℹ️ Usuário não logado', { timestamp: new Date().toISOString() });
+          // Log silencioso - sem console
           setIsCheckingLogin(false);
         }
       } catch (error) {
-        log('❌ Erro ao verificar status de login', { 
-          error: error instanceof Error ? error.message : String(error),
-          timestamp: new Date().toISOString()
-        }, 'error');
-        
+        // Log silencioso - sem console
+
         setIsCheckingLogin(false);
       }
     };

@@ -12,22 +12,7 @@ export const useSessionManager = () => {
   const log = (message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
     if (!shouldLogSubCategory('auth', 'session')) return;
     
-    const timestamp = new Date().toISOString();
-    const prefix = `[useSessionManager] [${timestamp}]`;
-    
-    switch (type) {
-      case 'success':
-        console.log(`✅ ${prefix} ${message}`, data || '');
-        break;
-      case 'warning':
-        console.warn(`⚠️ ${prefix} ${message}`, data || '');
-        break;
-      case 'error':
-        console.error(`❌ ${prefix} ${message}`, data || '');
-        break;
-      default:
-        console.log(`ℹ️ ${prefix} ${message}`, data || '');
-    }
+    // Log silencioso - sem console
   };
 
   // Atualizar atividade do usuário

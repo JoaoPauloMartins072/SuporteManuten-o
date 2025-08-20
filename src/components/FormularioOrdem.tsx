@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, TextInput, Switch, StyleSheet, Image, Alert } from 'react-native';
+import { View, Text, Button, TextInput, Switch, StyleSheet, Image, Alert, TouchableOpacity } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import { colors } from '../../assets/theme';
 import { submitQuizResponse } from '../services/quizResponseService';
 import ImageUploader from './ImageUploader';
-import OfflineStatusBar from './OfflineStatusBar';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
 import { useOfflineMode } from '../hooks/useOfflineMode';
+import OfflineResponseService from '../services/offlineResponseService';
 
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<QuizApiResponse | null>(null);
@@ -139,6 +139,25 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       try {
         // Se estiver offline, salvar localmente
         if (!isOnline) {
+          console.log('📱 [FormularioOrdem] Modo offline detectado, salvando no cache...', {
+            orderServiceId: resposta.orderServiceId,
+            quizId: resposta.quizId,
+            timestamp: new Date().toISOString()
+          });
+
+          // ✅ SALVAR NO CACHE OFFLINE primeiro
+          await OfflineResponseService.saveResponse({
+            orderServiceId: resposta.orderServiceId,
+            quizId: resposta.quizId,
+            resposta: resposta.response,
+            reprovacao: resposta.reprovacao,
+            observacao: resposta.observacao,
+            imagens: resposta.ArquivosUri
+              .filter((uri): uri is string => typeof uri === 'string')
+              .map(uri => ({ id: Date.now().toString(), uri }))
+          });
+
+          // ✅ SALVAR NO SISTEMA OFFLINE também (para sincronização futura)
           const success = await saveOffline(
             resposta.orderServiceId,
             resposta.quizId,
@@ -152,7 +171,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
             setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
             Alert.alert(
               'Salvo Offline',
-              'Dados salvos localmente. Serão sincronizados quando a conexão for restaurada.',
+              'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
               [{ text: 'OK' }]
             );
           } else {
@@ -176,11 +195,29 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         
         // Se falhou online, tentar salvar offline
         if (isOnline) {
+          console.log('⚠️ [FormularioOrdem] Falha online, salvando no cache offline...', {
+            orderServiceId: resposta.orderServiceId,
+            quizId: resposta.quizId,
+            timestamp: new Date().toISOString()
+          });
+
           Alert.alert(
             'Falha na Conexão',
             'Tentando salvar dados offline...',
             [{ text: 'OK' }]
           );
+
+          // ✅ SALVAR NO CACHE OFFLINE primeiro
+          await OfflineResponseService.saveResponse({
+            orderServiceId: resposta.orderServiceId,
+            quizId: resposta.quizId,
+            resposta: resposta.response,
+            reprovacao: resposta.reprovacao,
+            observacao: resposta.observacao,
+            imagens: resposta.ArquivosUri
+              .filter((uri): uri is string => typeof uri === 'string')
+              .map(uri => ({ id: Date.now().toString(), uri }))
+          });
 
           const success = await saveOffline(
             resposta.orderServiceId,
@@ -195,7 +232,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
             setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
             Alert.alert(
               'Salvo Offline',
-              'Dados salvos localmente devido à falha na conexão.',
+              'Dados salvos localmente no cache devido à falha na conexão.',
               [{ text: 'OK' }]
             );
           }
@@ -209,8 +246,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
   return (
     <View style={styles.container}>
-      {/* Barra de status offline */}
-      <OfflineStatusBar />
       
       {resultado && resultado.items && (
         <View>
@@ -272,12 +307,15 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                       </View>
 
                       {/* Botão de Enviar */}
-                      <Button
-                        title="Enviar"
+                      <TouchableOpacity
+                        style={styles.submitButton}
                         onPress={() => handleSubmit(subItem.id)}
-                        color={colors.primary}
-                        disabled={submittedItems.includes(subItem.id)} // Desativa o botão se já foi enviado
-                      />
+                        disabled={submittedItems.includes(subItem.id)}
+                      >
+                        <Text style={styles.submitButtonText}>
+                          {submittedItems.includes(subItem.id) ? 'Enviado' : 'Enviar'}
+                        </Text>
+                      </TouchableOpacity>
 
                       {/* Mensagem de sucesso ao enviar */}
                       {submittedItems.includes(subItem.id) && (
@@ -378,6 +416,20 @@ const styles = StyleSheet.create({
     marginRight: 10,
     marginBottom: 10,
     borderRadius: 5,
+  },
+  submitButton: {
+    backgroundColor: '#d7711e',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  submitButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 });
 

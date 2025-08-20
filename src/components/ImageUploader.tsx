@@ -83,7 +83,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
   return (
     <View style={styles.container}>
       <TouchableOpacity onPress={openCamera} style={styles.uploadButton}>
-        <Button title="Tirar Foto" onPress={openCamera} />
+        <Text style={styles.uploadButtonText}>TIRAR FOTO</Text>
       </TouchableOpacity>
 
       <FlatList
@@ -120,6 +120,15 @@ const styles = StyleSheet.create({
   },
   uploadButton: {
     marginBottom: 10,
+    backgroundColor: '#3f4a8e',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+  },
+  uploadButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   imageContainer: {
     position: 'relative',

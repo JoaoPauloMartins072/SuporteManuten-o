@@ -2,6 +2,7 @@
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createDrawerNavigator } from '@react-navigation/drawer';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import ProfileScreen from '../screens/ProfileScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import OsAgendados from '../screens/OsAgendados';
@@ -37,7 +38,7 @@ function MainStack() {
         name="DetalheOrdem"
         component={DetalheOrdem}
         options={{
-          headerShown: false, // Sem header do Stack, usa o do Drawer
+          headerShown: true, // Permite que o DetalheOrdem configure seu próprio header
         }}
       />
     </Stack.Navigator>
@@ -64,7 +65,17 @@ function DrawerNavigator() {
       <Drawer.Screen
         name="Ordem de Serviços Agendados"
         component={MainStack}
-        options={{ title: 'Ordem de Serviços Agendados' }}
+        options={({ route }) => {
+          const routeName = getFocusedRouteNameFromRoute(route) ?? 'Ordem de Serviços Agendados';
+          let headerShown = true;
+          if (routeName === 'DetalheOrdem') {
+            headerShown = false; // Oculta o header do Drawer quando DetalheOrdem está ativa
+          }
+          return {
+            title: routeName === 'DetalheOrdem' ? '' : 'Ordem de Serviços Agendados',
+            headerShown,
+          };
+        }}
       />
       <Drawer.Screen name="Profile" component={ProfileScreen} />
       <Drawer.Screen name="Settings" component={SettingsScreen} />

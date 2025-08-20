@@ -25,26 +25,11 @@ interface RefreshTokenResponse {
   expiresIn?: number;
 }
 
-// Sistema de logging detalhado
+// Função de logging centralizada
 const log = (message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
   if (!shouldLogSubCategory('auth', 'login')) return;
   
-  const timestamp = new Date().toISOString();
-  const prefix = `[AuthService] [${timestamp}]`;
-  
-  switch (type) {
-    case 'success':
-      console.log(`✅ ${prefix} ${message}`, data || '');
-      break;
-    case 'warning':
-      console.warn(`⚠️ ${prefix} ${message}`, data || '');
-      break;
-    case 'error':
-      console.error(`❌ ${prefix} ${message}`, data || '');
-      break;
-    default:
-      console.log(`ℹ️ ${prefix} ${message}`, data || '');
-  }
+  // Log silencioso - sem console
 };
 
 // Serviço para autenticação ONLINE-ONLY

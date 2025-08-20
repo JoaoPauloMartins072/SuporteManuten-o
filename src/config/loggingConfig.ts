@@ -9,6 +9,7 @@ export interface LoggingConfig {
     images: boolean;
     sync: boolean;
     hook: boolean;
+    responses: boolean; // Nova categoria para respostas offline
   };
   
   // Logs de autenticação/token
@@ -56,6 +57,7 @@ export const DEFAULT_LOGGING_CONFIG: LoggingConfig = {
     images: true,
     sync: true,
     hook: true,
+    responses: true, // Ativado por padrão
   },
   auth: {
     token: false, // Desativado por padrão

@@ -22,22 +22,7 @@ class ConnectivityService {
   private log(message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') {
     if (!shouldLogSubCategory('api', 'requests')) return;
     
-    const timestamp = new Date().toISOString();
-    const prefix = `[ConnectivityService] [${timestamp}]`;
-    
-    switch (type) {
-      case 'success':
-        console.log(`✅ ${prefix} ${message}`, data || '');
-        break;
-      case 'warning':
-        console.warn(`⚠️ ${prefix} ${message}`, data || '');
-        break;
-      case 'error':
-        console.error(`❌ ${prefix} ${message}`, data || '');
-        break;
-      default:
-        console.log(`ℹ️ ${prefix} ${message}`, data || '');
-    }
+    // Log silencioso - sem console
   }
 
   constructor() {
@@ -309,7 +294,7 @@ class ConnectivityService {
     this.log('✅ Recursos limpos com sucesso', { timestamp: new Date().toISOString() }, 'success');
   }
 }
-
 // Instância global
 export const connectivityService = new ConnectivityService();
 export default connectivityService;
+

@@ -1,7 +1,7 @@
 // Versão Antiga do Componente Procedimento
 
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, TextInput, StyleSheet } from 'react-native';
+import { View, Text, Button, TextInput, StyleSheet, Alert, TouchableOpacity } from 'react-native';
 import { colors } from '../../assets/theme';
 import ImageUploader from './ImageUploader';
 import { ProcedimentoProps, QuizImageItem, PerguntaImagem } from '../types/interfaces/ProcedimentoInterfaces';
@@ -9,6 +9,8 @@ import { Response } from '../types/interfaces/ResponseInterface';
 
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { fetchQuizImages, fetchQuizImageUrl } from '../services/quizService';
+import { useOfflineMode } from '../hooks/useOfflineMode';
+import OfflineResponseService from '../services/offlineResponseService';
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     const [quizItems, setQuizItems] = useState<QuizImageItem[]>([]);
@@ -16,6 +18,9 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     const [loading, setLoading] = useState(true);
     const [submittedItems, setSubmittedItems] = useState<number[]>([]);
     const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
+    
+    // Hook para modo offline
+    const { saveOffline, isOnline, hasPendingItems } = useOfflineMode();
 
     useEffect(() => {
         const loadQuizData = async () => {
@@ -29,6 +34,14 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 console.log("Buscando respostas previamente enviadas...");
                 const responses: Response[] = await fetchQuizResponsesProcedimento(orderServiceId);
                 console.log("Respostas recebidas da API:", responses);
+
+                // ✅ SALVAR NO CACHE OFFLINE automaticamente
+                console.log("💾 [Procedimento] Salvando respostas no cache offline...", {
+                    responsesCount: responses.length,
+                    sampleResponse: responses[0]
+                });
+                await OfflineResponseService.saveResponses(orderServiceId, responses);
+                console.log("✅ [Procedimento] Respostas salvas no cache offline com sucesso!");
 
                 if (responses) {
                     const formattedResponses = responses.reduce<Record<number, { comentario?: string; imagens?: string[] }>>(
@@ -66,7 +79,45 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                     setPerguntaImagens(perguntasImagensQuiz);
                 }
             } catch (error) {
-                console.error('Erro ao buscar dados do quiz:', error);
+                console.log('❌ [Procedimento] Erro online, tentando carregar do cache offline...', {
+                    error: error instanceof Error ? error.message : 'Unknown error',
+                    orderServiceId,
+                    timestamp: new Date().toISOString()
+                });
+
+                // ✅ SE FALHAR ONLINE, CARREGA DO CACHE OFFLINE
+                console.log('📱 [Procedimento] Verificando cache offline...');
+                const cachedResponses = await OfflineResponseService.getResponses(orderServiceId);
+                
+                if (cachedResponses) {
+                    console.log('📱 [Procedimento] Respostas encontradas no cache offline:', {
+                        orderServiceId,
+                        responsesCount: cachedResponses.length,
+                        timestamp: new Date().toISOString()
+                    });
+                    
+                    // Converter formato do cache para o formato esperado
+                    const formattedResponses = cachedResponses.reduce<Record<number, { comentario?: string; imagens?: string[] }>>(
+                        (acc, response) => {
+                            // ✅ CORREÇÃO: Usar quizId correto e mapear observacao
+                            acc[response.quizId] = {
+                                comentario: response.observacao || '',
+                                imagens: response.imagens?.map((img) => String(img.uri)) || [],
+                            };
+                            console.log(`📱 [Procedimento] Mapeando resposta ${response.quizId}:`, {
+                                comentario: response.observacao,
+                                imagens: response.imagens?.length || 0
+                            });
+                            return acc;
+                        },
+                        {}
+                    );
+                    
+                    console.log('📱 [Procedimento] Respostas formatadas do cache:', formattedResponses);
+                    setFormData(formattedResponses);
+                } else {
+                    console.log('❌ [Procedimento] Nenhuma resposta encontrada no cache offline');
+                }
             } finally {
                 setLoading(false);
             }
@@ -98,10 +149,114 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
             console.log("Respostas formatadas para envio:", respostas);
 
+            // Se estiver offline, salvar localmente
+            if (!isOnline) {
+                console.log('📱 [Procedimento] Modo offline detectado, salvando no cache...', {
+                    orderServiceId,
+                    parentId,
+                    timestamp: new Date().toISOString()
+                });
+
+                // ✅ SALVAR CADA RESPOSTA NO CACHE OFFLINE
+                for (const resposta of respostas) {
+                    await OfflineResponseService.saveResponse({
+                        orderServiceId: resposta.orderServiceId,
+                        quizId: resposta.quizReportId,
+                        resposta: 'N/OK', // Procedimento não tem select, apenas comentário
+                        reprovacao: false,
+                        observacao: resposta.observacao || '',
+                        imagens: resposta.arquivos
+                            .filter((uri): uri is string => typeof uri === 'string')
+                            .map(uri => ({ id: Date.now().toString(), uri }))
+                    });
+                }
+
+                // ✅ SALVAR NO SISTEMA OFFLINE também (para sincronização futura)
+                const success = await saveOffline(
+                    orderServiceId,
+                    parentId, // Usar parentId como quizId para agrupamento
+                    'N/OK',
+                    false,
+                    `Procedimento: ${respostas.length} itens`,
+                    respostas.flatMap(r => r.arquivos).filter((uri): uri is string => typeof uri === 'string')
+                );
+
+                if (success) {
+                    setSubmittedItems((prev) => [...prev, parentId]);
+                    Alert.alert(
+                        'Salvo Offline',
+                        'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
+                        [{ text: 'OK' }]
+                    );
+                } else {
+                    Alert.alert('Erro', 'Falha ao salvar dados offline.');
+                }
+                return;
+            }
+
+            // Se estiver online, tentar enviar normalmente
             await enviarRespostasQuiz(orderServiceId, respostas);
             setSubmittedItems((prev) => [...prev, parentId]);
         } catch (error) {
             console.error("Erro ao enviar respostas:", error);
+            
+            // Se falhou online, tentar salvar offline
+            if (isOnline) {
+                console.log('⚠️ [Procedimento] Falha online, salvando no cache offline...', {
+                    orderServiceId,
+                    parentId,
+                    timestamp: new Date().toISOString()
+                });
+
+                Alert.alert(
+                    'Falha na Conexão',
+                    'Tentando salvar dados offline...',
+                    [{ text: 'OK' }]
+                );
+
+                // ✅ SALVAR NO CACHE OFFLINE
+                const respostas = quizItems
+                    .filter((item) => item.idPai === parentId)
+                    .map((item) => ({
+                        orderServiceId: orderServiceId,
+                        quizReportId: item.id,
+                        observacao: formData[item.id]?.comentario || null,
+                        arquivos: perguntaImagens
+                            .filter((p) => p.idPergunta === item.id)
+                            .map((p) => p.imagemUri),
+                    }));
+
+                for (const resposta of respostas) {
+                    await OfflineResponseService.saveResponse({
+                        orderServiceId: resposta.orderServiceId,
+                        quizId: resposta.quizReportId,
+                        resposta: 'N/OK',
+                        reprovacao: false,
+                        observacao: resposta.observacao || '',
+                        imagens: resposta.arquivos
+                            .filter((uri): uri is string => typeof uri === 'string')
+                            .map(uri => ({ id: Date.now().toString(), uri }))
+                    });
+                }
+
+                const success = await saveOffline(
+                    orderServiceId,
+                    parentId,
+                    'N/OK',
+                    false,
+                    `Procedimento: ${respostas.length} itens`,
+                    respostas.flatMap(r => r.arquivos).filter((uri): uri is string => typeof uri === 'string')
+                );
+
+                if (success) {
+                    setSubmittedItems((prev) => [...prev, parentId]);
+                    Alert.alert(
+                        'Salvo Offline',
+                        'Dados salvos localmente no cache devido à falha na conexão.',
+                        [{ text: 'OK' }]
+                    );
+                }
+            }
         }
     };
 
@@ -161,14 +316,17 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                         </View>
                         {renderItems(parent.id)}
                         <View style={styles.submitButtonContainer}>
-                            <Button
-                                title={`Enviar`}
+                            <TouchableOpacity
+                                style={styles.submitButton}
                                 onPress={() => {
                                     console.log('Enviando respostas do quiz:', parent);
                                     handleSectionSubmit(parent.id);
                                 }}
-                                color={colors.primary}
-                            />
+                            >
+                                <Text style={styles.submitButtonText}>
+                                    {submittedItems.includes(parent.id) ? 'Enviado' : 'Enviar'}
+                                </Text>
+                            </TouchableOpacity>
                             {submittedItems.includes(parent.id) && (
                                 <View style={styles.enviado}>
                                     <Text style={styles.enviadoText}>Respostas enviadas com sucesso!</Text>
@@ -247,6 +405,19 @@ const styles = StyleSheet.create({
         marginRight: 10,
         marginBottom: 10,
         borderRadius: 5,
+    },
+    submitButton: {
+        backgroundColor: '#d7711e',
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    submitButtonText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: 'bold',
     },
 });
 

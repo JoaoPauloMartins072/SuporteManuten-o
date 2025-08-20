@@ -37,7 +37,7 @@ const api = axios.create({
 api.interceptors.request.use(
   async (config) => {
     const token = await getToken();
-    console.log(" Token recuperado:", token); 
+    // Log silencioso - sem console
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -45,7 +45,7 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
-    console.error('Erro ao incluir token na requisição:', error);
+    // Log silencioso - sem console
     return Promise.reject(error);
   }
 );

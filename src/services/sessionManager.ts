@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { shouldLogSubCategory } from '../config/loggingConfig';
 
-interface SessionConfig {
-  maxIdleTime: number; // Tempo máximo de inatividade em minutos
-  sessionTimeout: number; // Timeout da sessão em horas
-  autoRefreshInterval: number; // Intervalo para refresh automático em minutos
+// Interface para configuração da sessão
+export interface SessionConfig {
+  maxIdleTime: number; // em minutos
+  sessionTimeout: number; // em horas
+  autoRefreshInterval: number; // em minutos
 }
 
 class SessionManager {
@@ -22,22 +23,7 @@ class SessionManager {
   private log(message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') {
     if (!shouldLogSubCategory('auth', 'session')) return;
     
-    const timestamp = new Date().toISOString();
-    const prefix = `[SessionManager] [${timestamp}]`;
-    
-    switch (type) {
-      case 'success':
-        console.log(`✅ ${prefix} ${message}`, data || '');
-        break;
-      case 'warning':
-        console.warn(`⚠️ ${prefix} ${message}`, data || '');
-        break;
-      case 'error':
-        console.error(`❌ ${prefix} ${message}`, data || '');
-        break;
-      default:
-        console.log(`ℹ️ ${prefix} ${message}`, data || '');
-    }
+    // Log silencioso - sem console
   }
 
   // Inicializar sessão
@@ -281,6 +267,5 @@ class SessionManager {
   }
 }
 
-// Instância global
 export const sessionManager = new SessionManager();
 export default sessionManager;
