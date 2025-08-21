@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Button, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
+import { View, Button, Text, StyleSheet, TouchableOpacity, Alert, ScrollView } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import Select from './Select';
 import { colors } from '../../assets/theme';
 import { ComissionamentoProps } from '../types/interfaces/ComissionamentoPropsInterfaces';
 import { fetchComissionamentoResponses, enviarRespostasComissionamento } from '../services/responseService';
@@ -234,18 +234,16 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         {quizItems.filter(item => item.idPai === 1).map((item) => (
           <View key={item.id}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
-            <Picker
-              selectedValue={formData[item.id] || ''} // Usa '' se não houver valor, mostrando "Selecione..."
-              onValueChange={(itemValue) => handleValueChange(item.id, itemValue)} // Atualiza o valor diretamente
-              style={{ height: 50, width: '100%', borderWidth: 1, borderColor: '#ccc',
-                color: 'black'}}
-            >
-              <Picker.Item label="Selecione..." value="" />
-              <Picker.Item label="N/OK" value="N/OK" />
-              <Picker.Item label="OK" value="OK" />
-            </Picker>
-
-
+            <Select
+              value={formData[item.id] || null}
+              onChange={(value) => handleValueChange(item.id, String(value))}
+              options={[
+                { label: 'Selecione...', value: '' },
+                { label: 'N/OK', value: 'N/OK' },
+                { label: 'OK', value: 'OK' }
+              ]}
+              placeholder="Selecione uma opção"
+            />
           </View>
         ))}
       </View>
@@ -261,20 +259,16 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         {quizItems.filter(item => item.idPai === 6).map((item) => (
           <View key={item.id}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
-            <Picker
-              selectedValue={formData[item.id] || ''} // Usa '' se não houver valor, mostrando "Selecione..."
-              onValueChange={(itemValue) => handleValueChange(item.id, itemValue)} // Atualiza o valor diretamente
-              style={{ height: 50, width: '100%', borderWidth: 1, borderColor: '#ccc',
-                color: 'black' }}
-            >
-              <Picker.Item label="Selecione..." value="" />
-              <Picker.Item label="N/OK" value="N/OK" />
-              <Picker.Item label="OK" value="OK" />
-            </Picker>
-
-
-
-
+            <Select
+              value={formData[item.id] || null}
+              onChange={(value) => handleValueChange(item.id, String(value))}
+              options={[
+                { label: 'Selecione...', value: '' },
+                { label: 'N/OK', value: 'N/OK' },
+                { label: 'OK', value: 'OK' }
+              ]}
+              placeholder="Selecione uma opção"
+            />
           </View>
         ))}
         <View style={styles.submitButtonContainer}>

@@ -1,13 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, Button, TextInput, Switch, StyleSheet, Image, Alert, TouchableOpacity } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Switch, Alert, ScrollView } from 'react-native';
+import Select from './Select';
 import { colors } from '../../assets/theme';
-import { submitQuizResponse } from '../services/quizResponseService';
 import ImageUploader from './ImageUploader';
+import OfflineResponseService from '../services/offlineResponseService';
+import { submitQuizResponse } from '../services/quizResponseService';
+import { useOfflineMode } from '../hooks/useOfflineMode';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
-import { useOfflineMode } from '../hooks/useOfflineMode';
-import OfflineResponseService from '../services/offlineResponseService';
 
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<QuizApiResponse | null>(null);
@@ -266,15 +266,16 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
                       {/* Select (Drop-down) */}
                       <Text style={styles.label}>Selecione uma opção:</Text>
-                      <Picker
-                        selectedValue={formData[subItem.id]?.selected || 'N/OK'} // Mostra a resposta salva para o quizId
-                        onValueChange={(value) => handleSelectChange(subItem.id, value)}
-                        style={styles.input}
-                      >
-                        <Picker.Item label="N/OK" value="N/OK" />
-                        <Picker.Item label="OK" value="OK" />
-                        <Picker.Item label="N/A" value="N/A" />
-                      </Picker>
+                      <Select
+                        value={formData[subItem.id]?.selected || null}
+                        onChange={(value) => handleSelectChange(subItem.id, String(value))}
+                        options={[
+                          { label: 'N/OK', value: 'N/OK' },
+                          { label: 'OK', value: 'OK' },
+                          { label: 'N/A', value: 'N/A' }
+                        ]}
+                        placeholder="Selecione uma opção"
+                      />
 
 
                       {/* Text Area */}
@@ -291,8 +292,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                       {/* Image Uploader */}
                       <ImageUploader 
                         imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItem.id).map((pergunta) => pergunta.imagemUri || '')}
-                        onUpload={(image) => handleImageUpload(subItem.id, image)} 
-                        onDelete={(image) => handleImageDelete(subItem.id, image)}/>
+                        onUpload={(imageUri: string) => handleImageUpload(subItem.id, imageUri)} 
+                        onDelete={(imageUri: string) => handleImageDelete(subItem.id, imageUri)}/>
 
                       {/* Switch */}
                       <View style={styles.switchContainer}>
