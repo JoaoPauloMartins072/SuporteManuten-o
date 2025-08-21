@@ -395,10 +395,12 @@ const styles = StyleSheet.create({
   },
   tabContentContainer: {
     flex: 1,
+    minHeight: 0, // IMPORTANTE para ScrollView funcionar no web
   },
   tabContent: {
     flex: 1,
     padding: 16,
+    minHeight: 0, // IMPORTANTE para ScrollView funcionar no web
   },
 });
 
