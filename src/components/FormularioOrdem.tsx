@@ -337,7 +337,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#fff', // Mudança: fundo branco único para eliminar camadas
     padding: 10,
     paddingTop: 0,
   },

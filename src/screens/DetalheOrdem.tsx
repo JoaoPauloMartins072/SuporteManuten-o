@@ -228,29 +228,13 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
   const renderTabContent = () => {
     switch (activeTab) {
       case 0:
-        return (
-          <ScrollView style={styles.tabContent} showsVerticalScrollIndicator={false}>
-            <FormularioOrdem orderServiceId={ordemId} />
-          </ScrollView>
-        );
+        return <FormularioOrdem orderServiceId={ordemId} />;
       case 1:
-        return (
-          <ScrollView style={styles.tabContent} showsVerticalScrollIndicator={false}>
-            <Comissionamento orderServiceId={ordemId} />
-          </ScrollView>
-        );
+        return <Comissionamento orderServiceId={ordemId} />;
       case 2:
-        return (
-          <ScrollView style={styles.tabContent} showsVerticalScrollIndicator={false}>
-            <Procedimento orderServiceId={ordemId} />
-          </ScrollView>
-        );
+        return <Procedimento orderServiceId={ordemId} />;
       default:
-        return (
-          <ScrollView style={styles.tabContent} showsVerticalScrollIndicator={false}>
-            <FormularioOrdem orderServiceId={ordemId} />
-          </ScrollView>
-        );
+        return <FormularioOrdem orderServiceId={ordemId} />;
     }
   };
 
@@ -262,8 +246,14 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     );
   }
 
-  // Detectar se está no web
+  // Detectar se está no web - DETECÇÃO MAIS ROBUSTA
   const isWeb = Platform.OS === 'web';
+  
+  // Detecção adicional para garantir que funcione
+  const isMobilePlatform = Platform.OS === 'ios' || Platform.OS === 'android';
+  
+  // Debug: verificar plataforma detectada
+  console.log(`🔍 [DetalheOrdem] Plataforma: ${Platform.OS}, isWeb: ${isWeb}`);
 
   // Detectar se deve mostrar apenas ícones
   const shouldShowIconsOnly = screenWidth < 600;
@@ -324,15 +314,39 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
         </View>
       </View>
 
-      {/* Área de conteúdo scrollável */}
-      <ScrollView 
-        style={isWeb ? styles.webContentContainer : styles.contentContainer}
-        contentContainerStyle={isWeb ? styles.webTabContent : styles.tabContent}
-        showsVerticalScrollIndicator={true}
-        bounces={true}
-      >
-        {renderTabContent()}
-      </ScrollView>
+      {/* Área de conteúdo scrollável - SOLUÇÃO ROBUSTA COM FALLBACK */}
+      {isWeb ? (
+        // Para web: usar div com scroll nativo
+        <div 
+          style={{
+            backgroundColor: '#fff',
+            overflow: 'auto',
+            height: 'calc(100vh - 250px)',
+            padding: '16px',
+            paddingBottom: '32px'
+          }}
+        >
+          {renderTabContent()}
+        </div>
+      ) : (
+        // Para mobile: SOLUÇÃO ROBUSTA que sempre funciona
+        <View style={{ flex: 1, backgroundColor: '#fff' }}>
+          <ScrollView 
+            style={{ flex: 1, backgroundColor: '#fff' }}
+            contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+            showsVerticalScrollIndicator={true}
+            bounces={true}
+            nestedScrollEnabled={true}
+            scrollEnabled={true}
+            alwaysBounceVertical={false}
+            keyboardShouldPersistTaps="handled"
+            removeClippedSubviews={false}
+            scrollIndicatorInsets={{ right: 1 }}
+          >
+            {renderTabContent()}
+          </ScrollView>
+        </View>
+      )}
     </View>
   );
 };
@@ -340,7 +354,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#fff', // Mudança: fundo branco único para eliminar camadas
   },
   loadingContainer: {
     flex: 1,
@@ -388,7 +402,7 @@ const styles = StyleSheet.create({
   refreshButtonDisabled: {
     backgroundColor: '#ccc',
   },
-  // Card de detalhes fixo (azul)
+  // Card de detalhes fixo (azul) - mantido como está
   ordemCard: {
     backgroundColor: '#3f4a8e',
     margin: 16,
@@ -431,7 +445,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     marginBottom: 5,
   },
-  // Tabs fixos
+  // Tabs fixos - mantido como está
   tabContainer: {
     backgroundColor: '#fff',
     paddingHorizontal: 16,
@@ -455,7 +469,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     marginHorizontal: 4,
     borderRadius: 8,
-    minHeight: 48, // Altura mínima para melhor toque
+    minHeight: 48,
   },
   activeTabButton: {
     backgroundColor: '#e3f2fd',
@@ -466,31 +480,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#666',
-    marginTop: 4, // Espaço entre ícone e texto
+    marginTop: 4,
   },
   activeTabButtonText: {
     color: '#2196f3',
     fontWeight: 'bold',
   },
-  // Área de conteúdo scrollável
+  // Área de conteúdo scrollável - OTIMIZADA PARA AMBAS PLATAFORMAS
   contentContainer: {
     flex: 1,
     backgroundColor: '#fff',
+    minHeight: 0, // Importante para mobile
   },
   tabContent: {
     flex: 1,
     padding: 16,
+    minHeight: 0, // Importante para mobile
   },
-  // Responsivo para web
-  webContentContainer: {
-    flex: 1,
-    backgroundColor: '#fff',
-    height: '100%', // Importante para web
-  },
-  webTabContent: {
-    padding: 16,
-    minHeight: 1000, // Altura mínima para web (sem unidade CSS)
-  },
+  // Estilos específicos para web - REMOVIDOS (não são mais necessários)
 });
 
 export default DetalheOrdem;

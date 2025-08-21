@@ -294,7 +294,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#fff', // Mudança: fundo branco único para eliminar camadas
     padding: 10,
   },
   itemContainer: {
