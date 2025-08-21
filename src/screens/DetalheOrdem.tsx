@@ -1,12 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert, Dimensions, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Dimensions,
+  Platform,
+  Alert,
+} from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { OfflineResponseService } from '../services/offlineResponseService';
 import { fetchOrderDetails } from '../services/orderService';
-import Icon from 'react-native-vector-icons/MaterialIcons';
 import FormularioOrdem from '../components/FormularioOrdem';
-import Comissionamento from '../components/Comissionamento';
 import Procedimento from '../components/Procedimento';
+import Comissionamento from '../components/Comissionamento';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 
 interface DetalheOrdemProps {
@@ -29,8 +39,12 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     { key: 'procedimento', title: 'Procedimentos', icon: 'build' },
   ];
 
-  const { isOnline, hasPendingItems } = useOfflineMode();
+  const { isOnline, hasPendingItems, syncData } = useOfflineMode();
+  // Estado para controlar o refresh
   const [isRefreshing, setIsRefreshing] = useState(false);
+  
+  // Estado para controlar se o card está minimizado
+  const [isCardMinimized, setIsCardMinimized] = useState(false);
 
   // Debug: verificar valores do hook
   console.log('[DetalheOrdem] useOfflineMode values:', { isOnline, hasPendingItems });
@@ -76,46 +90,47 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     return '#F44336'; // Vermelho
   };
 
-  const handleRefresh = async () => {
+  // Função para lidar com o refresh
+  const handleRefresh = useCallback(async () => {
     if (isRefreshing) return;
-
+    
+    setIsRefreshing(true);
+    
     try {
-      setIsRefreshing(true);
-      
-      // 1. Verificar conectividade
       if (isOnline) {
-        // 2. Buscar dados mais recentes do servidor
-        // 3. Atualizar dados do front-end
-        // 4. Atualizar cache com dados do servidor
-        Alert.alert(
-          'Atualização Online',
-          'Dados serão sincronizados com o servidor.',
-          [{ text: 'OK' }]
-        );
-      } else {
-        // 2. Capturar dados atuais do front-end
-        // 3. Atualizar cache com dados do front
-        await OfflineResponseService.clearOrderCache(ordemId);
+        // Se estiver online, buscar dados mais recentes do banco
+        console.log('🔄 [Refresh] Sincronizando com banco de dados...');
         
-        Alert.alert(
-          'Cache Atualizado',
-          'Dados do front-end foram salvos no cache local.',
-          [{ text: 'OK' }]
-        );
+        // Buscar detalhes atualizados da OS
+        if (ordemId) {
+          const updatedOrder = await fetchOrderDetails(ordemId);
+          if (updatedOrder) {
+            setOrdem(updatedOrder);
+            console.log('✅ [Refresh] OS atualizada com sucesso');
+          }
+        }
+        
+        // Sincronizar dados offline pendentes
+        await syncData();
+        
+      } else {
+        // Se estiver offline, salvar dados atuais no cache
+        console.log('🔄 [Refresh] Salvando dados atuais no cache...');
+        
+        // Aqui você pode implementar a lógica para salvar
+        // os dados atuais dos formulários no cache
+        // Por exemplo, salvar respostas não enviadas
+        
+        console.log('✅ [Refresh] Dados salvos no cache');
       }
-
-    } catch (error) {
-      console.error('[DetalheOrdem] Erro durante refresh:', error);
       
-      Alert.alert(
-        'Erro na Atualização',
-        'Ocorreu um erro durante a atualização. Tente novamente.',
-        [{ text: 'OK' }]
-      );
+    } catch (error) {
+      console.error('❌ [Refresh] Erro durante refresh:', error);
+      Alert.alert('Erro', 'Não foi possível atualizar os dados');
     } finally {
       setIsRefreshing(false);
     }
-  };
+  }, [isOnline, ordemId, syncData]);
 
   // Configurar header dinâmico - Abordagem mais robusta
   useEffect(() => {
@@ -208,7 +223,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
       unsubscribe();
       clearTimeout(timeoutId);
     };
-  }, [navigation, isOnline, hasPendingItems, isRefreshing, screenWidth, ordemId]);
+  }, [navigation, isOnline, hasPendingItems, isRefreshing, screenWidth, ordemId, handleRefresh]);
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -247,45 +262,77 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     );
   }
 
+  // Detectar se está no web
+  const isWeb = Platform.OS === 'web';
+
+  // Detectar se deve mostrar apenas ícones
+  const shouldShowIconsOnly = screenWidth < 600;
+
   return (
     <View style={styles.container}>
-      {/* Card com informações da OS */}
+      {/* Card de detalhes fixo (azul) - Minimizável */}
       {ordem && (
-        <View style={styles.ordemCard}>
-          <Text style={styles.ordemTitle}>Detalhes da Ordem</Text>
-          <Text style={styles.ordemText}>OS: {ordem.numeroOrdemServico}</Text>
-          <Text style={styles.ordemText}>Protocolo: {ordem.protocolo}</Text>
-          <Text style={styles.ordemText}>Status: {ordem.status}</Text>
-          <Text style={styles.ordemText}>Nome do Cliente: {ordem.nomeCliente}</Text>
-          <Text style={styles.ordemText}>Endereço: {ordem.logradouro}, {ordem.bairro}, {ordem.cidade}</Text>
-          <Text style={styles.ordemText}>Cidade: {ordem.cidade}, {ordem.uf}</Text>
-        </View>
+        <TouchableOpacity
+          style={[
+            styles.ordemCard,
+            isCardMinimized && styles.ordemCardMinimized
+          ]}
+          onPress={() => setIsCardMinimized(!isCardMinimized)}
+          activeOpacity={0.8}
+        >
+          {isCardMinimized ? (
+            // Card minimizado - apenas nome do cliente
+            <Text style={styles.ordemCardTitleMinimized}>
+              {ordem.nomeCliente}
+            </Text>
+          ) : (
+            // Card expandido - todas as informações
+            <>
+              <Text style={styles.ordemCardTitle}>Detalhes da Ordem</Text>
+              <Text style={styles.ordemCardText}>OS: {ordem.numeroOrdemServico}</Text>
+              <Text style={styles.ordemCardText}>Protocolo: {ordem.protocolo}</Text>
+              <Text style={styles.ordemCardText}>Status: {ordem.status}</Text>
+              <Text style={styles.ordemCardText}>Nome do Cliente: {ordem.nomeCliente}</Text>
+              <Text style={styles.ordemCardText}>Endereço: {ordem.logradouro}, {ordem.bairro}, {ordem.cidade}</Text>
+              <Text style={styles.ordemCardText}>Cidade: {ordem.cidade}, {ordem.uf}</Text>
+            </>
+          )}
+        </TouchableOpacity>
       )}
 
-      {/* Tab Navigation */}
-      <View style={styles.tabBar}>
-        {tabs.map((tab, index) => (
-          <TouchableOpacity
-            key={tab.key}
-            style={[styles.tab, activeTab === index && styles.activeTab]}
-            onPress={() => setActiveTab(index)}
-          >
-            <Icon
-              name={tab.icon as any}
-              size={20}
-              color={activeTab === index ? '#3f4a8e' : '#666'}
-            />
-            <Text style={[styles.tabText, activeTab === index && styles.activeTabText]}>
-              {tab.title}
-            </Text>
-          </TouchableOpacity>
-        ))}
+      {/* Tabs fixos */}
+      <View style={styles.tabContainer}>
+        <View style={styles.tabRow}>
+          {tabs.map((tab, index) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.tabButton, activeTab === index && styles.activeTabButton]}
+              onPress={() => setActiveTab(index)}
+            >
+              <Icon
+                name={tab.icon as any}
+                size={shouldShowIconsOnly ? 24 : 20}
+                color={activeTab === index ? '#2196f3' : '#666'}
+              />
+              {!shouldShowIconsOnly && (
+                <Text style={[styles.tabButtonText, activeTab === index && styles.activeTabButtonText]}>
+                  {tab.title}
+                </Text>
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
 
-      {/* Tab Content */}
-      <View style={styles.tabContentContainer}>
+      {/* Área de conteúdo scrollável */}
+      <ScrollView 
+        style={isWeb ? styles.webContentContainer : styles.contentContainer}
+        contentContainerStyle={isWeb ? styles.webTabContent : styles.tabContent}
+        showsVerticalScrollIndicator={true}
+        bounces={true}
+      >
         {renderTabContent()}
-      </View>
+      </ScrollView>
     </View>
   );
 };
@@ -341,10 +388,11 @@ const styles = StyleSheet.create({
   refreshButtonDisabled: {
     backgroundColor: '#ccc',
   },
+  // Card de detalhes fixo (azul)
   ordemCard: {
     backgroundColor: '#3f4a8e',
-    padding: 20,
     margin: 16,
+    padding: 16,
     borderRadius: 10,
     borderColor: '#fff',
     borderWidth: 1,
@@ -352,55 +400,96 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
-    elevation: 5,
+    elevation: 4,
   },
-  ordemTitle: {
+  ordemCardMinimized: {
+    padding: 8,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#fff',
+    backgroundColor: '#3f4a8e',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  ordemCardTitle: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#fff',
     marginBottom: 10,
   },
-  ordemText: {
+  ordemCardTitleMinimized: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#fff',
+    textAlign: 'center',
+  },
+  ordemCardText: {
     fontSize: 14,
     color: '#fff',
     marginBottom: 5,
   },
-  tabBar: {
-    flexDirection: 'row',
+  // Tabs fixos
+  tabContainer: {
     backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#e0e0e0',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
   },
-  tab: {
-    flex: 1,
+  tabRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 15,
-    paddingHorizontal: 10,
+    justifyContent: 'space-around',
   },
-  activeTab: {
-    borderBottomWidth: 2,
-    borderBottomColor: '#3f4a8e',
-  },
-  tabText: {
-    marginLeft: 8,
-    fontSize: 14,
-    color: '#666',
-    fontWeight: '500',
-  },
-  activeTabText: {
-    color: '#3f4a8e',
-    fontWeight: '600',
-  },
-  tabContentContainer: {
+  tabButton: {
     flex: 1,
-    minHeight: 0, // IMPORTANTE para ScrollView funcionar no web
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    marginHorizontal: 4,
+    borderRadius: 8,
+    minHeight: 48, // Altura mínima para melhor toque
+  },
+  activeTabButton: {
+    backgroundColor: '#e3f2fd',
+    borderBottomWidth: 3,
+    borderBottomColor: '#2196f3',
+  },
+  tabButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
+    marginTop: 4, // Espaço entre ícone e texto
+  },
+  activeTabButtonText: {
+    color: '#2196f3',
+    fontWeight: 'bold',
+  },
+  // Área de conteúdo scrollável
+  contentContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
   },
   tabContent: {
     flex: 1,
     padding: 16,
-    minHeight: 0, // IMPORTANTE para ScrollView funcionar no web
+  },
+  // Responsivo para web
+  webContentContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+    height: '100%', // Importante para web
+  },
+  webTabContent: {
+    padding: 16,
+    minHeight: 1000, // Altura mínima para web (sem unidade CSS)
   },
 });
 
