@@ -89,33 +89,59 @@ class ConnectivityService {
     try {
       this.log('⚡ Verificação rápida de conectividade', { timestamp: new Date().toISOString() });
 
-      // Usar uma URL mais simples e timeout menor
-      const testUrl = 'https://www.google.com/favicon.ico';
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000); // 2 segundos de timeout
+      // Para mobile, usar uma abordagem mais robusta
+      const testUrls = [
+        'https://www.google.com/favicon.ico',
+        'https://httpbin.org/status/200',
+        'https://www.cloudflare.com/favicon.ico'
+      ];
 
-      const response = await fetch(testUrl, {
-        method: 'HEAD',
-        signal: controller.signal,
-        mode: 'no-cors'
-      });
+      for (const testUrl of testUrls) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 segundos de timeout
 
-      clearTimeout(timeoutId);
+          const response = await fetch(testUrl, {
+            method: 'HEAD',
+            signal: controller.signal,
+            mode: 'no-cors'
+          });
 
-      const isOnline = response.ok || response.status === 0;
-      
+          clearTimeout(timeoutId);
+
+          if (response.ok || response.status === 0) {
+            this.updateStatus({
+              isOnline: true,
+              lastCheck: Date.now(),
+              isConnected: true
+            });
+
+            this.log('✅ Verificação rápida concluída - ONLINE', {
+              successfulUrl: testUrl,
+              timestamp: new Date().toISOString()
+            }, 'success');
+
+            return true;
+          }
+        } catch (urlError) {
+          // Tentar próxima URL
+          continue;
+        }
+      }
+
+      // Se todas as URLs falharam, está offline
       this.updateStatus({
-        isOnline,
+        isOnline: false,
         lastCheck: Date.now(),
-        isConnected: isOnline
+        isConnected: false
       });
 
-      this.log('⚡ Verificação rápida concluída', {
-        isOnline,
+      this.log('❌ Todas as URLs falharam - OFFLINE', {
         timestamp: new Date().toISOString()
-      }, 'success');
+      }, 'error');
 
-      return isOnline;
+      return false;
+
     } catch (error) {
       this.log('❌ Erro na verificação rápida de conectividade', {
         error: error instanceof Error ? error.message : String(error),
@@ -208,29 +234,39 @@ class ConnectivityService {
   }
 
   // Iniciar verificação periódica
-  startPeriodicCheck(intervalMs: number = 30000): void {
+  startPeriodicCheck(): void {
     if (this.checkInterval) {
-      this.log('⚠️ Verificação periódica já está ativa', {
-        interval: intervalMs,
-        timestamp: new Date().toISOString()
-      }, 'warning');
-      return;
+      clearInterval(this.checkInterval);
     }
 
-    this.log('🔄 Iniciando verificação periódica de conectividade', {
-      intervalMs,
+    // Verificar a cada 10 segundos para detectar mudanças rapidamente
+    this.checkInterval = setInterval(async () => {
+      try {
+        const wasOnline = this.status.isOnline;
+        const isNowOnline = await this.checkConnectivityQuick();
+        
+        // Se o status mudou, notificar listeners
+        if (wasOnline !== isNowOnline) {
+          this.log('🔄 Mudança de conectividade detectada', {
+            wasOnline,
+            isNowOnline,
+            timestamp: new Date().toISOString()
+          });
+          
+          this.notifyListeners();
+        }
+      } catch (error) {
+        this.log('❌ Erro na verificação periódica', {
+          error: error instanceof Error ? error.message : String(error),
+          timestamp: new Date().toISOString()
+        }, 'error');
+      }
+    }, 10000); // 10 segundos
+
+    this.log('⏰ Verificação periódica iniciada', {
+      interval: '10 segundos',
       timestamp: new Date().toISOString()
     });
-
-    this.checkInterval = setInterval(async () => {
-      await this.checkConnectivityQuick();
-    }, intervalMs);
-
-    this.log('✅ Verificação periódica iniciada', {
-      intervalMs,
-      intervalId: this.checkInterval,
-      timestamp: new Date().toISOString()
-    }, 'success');
   }
 
   // Parar verificação periódica

@@ -1,209 +1,321 @@
-// VERSÃO TEMPORÁRIA - Sem dependências externas
-// TODO: Implementar com @react-native-community/netinfo após instalação
+import { databaseService } from './database/databaseService';
+import { useConnectivity } from '../hooks/offline/useConnectivity';
+import { syncAlgorithm, SyncTrigger, SyncResult } from '../utils/sync/syncAlgorithm';
 
-import offlineDatabase, { OfflineFormData } from './offlineDatabase';
-import { submitQuizResponse } from './quizResponseService';
-
-export interface SyncStatus {
-  isOnline: boolean;
-  isSyncing: boolean;
-  pendingItems: number;
-  lastSync: Date | null;
-}
-
+// Serviço principal de sincronização
 export class SyncService {
-  private isOnline: boolean = true; // Simulado para teste
-  private autoSyncInterval: NodeJS.Timeout | null = null;
-  private debugMode: boolean = true;
+  private isInitialized: boolean = false;
+  private isProcessing: boolean = false;
+  private syncQueue: Array<() => Promise<void>> = [];
+  private processingTimeout: NodeJS.Timeout | null = null;
 
-  constructor() {
-    this.log('🔧 Serviço de sincronização inicializado', {
-      debugMode: this.debugMode,
-      timestamp: new Date().toISOString()
-    });
-  }
+  // Inicializar serviço
+  async initialize(): Promise<void> {
+    if (this.isInitialized) return;
 
-  // Sistema de logging detalhado
-  private log(message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') {
-    if (!this.debugMode) return;
-    
-    // Log silencioso - sem console
-  }
-
-  // Inicializar listener de rede
-  private initializeNetworkListener(): void {
-    console.log('Listener de rede inicializado (simulado)');
-    // TODO: Implementar com NetInfo
-  }
-
-  // Verificar status da rede
-  async checkNetworkStatus(): Promise<boolean> {
-    // Simular sempre online para testes
-    this.isOnline = true;
-    return this.isOnline;
-  }
-
-  async syncOfflineData(): Promise<boolean> {
     try {
-      this.log('🔄 Iniciando sincronização de dados offline', {
-        timestamp: new Date().toISOString()
-      });
-
-      // Simular sincronização
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      console.log('🔄 [SyncService] Inicializando serviço de sincronização...');
       
-      this.log('✅ Sincronização concluída com sucesso', {
-        timestamp: new Date().toISOString(),
-        status: 'completed'
-      });
+      // Inicializar banco
+      await databaseService.initialize();
       
-      return true;
+      this.isInitialized = true;
+      console.log('✅ [SyncService] Serviço inicializado com sucesso');
+      
     } catch (error) {
-      this.log('❌ Erro durante sincronização', {
-        error: error instanceof Error ? error.message : String(error),
-        timestamp: new Date().toISOString()
-      }, 'error');
-      return false;
+      console.error('❌ [SyncService] Erro ao inicializar:', error);
+      throw error;
     }
   }
 
-  startAutoSync(intervalMs: number = 30000): void {
-    this.log('🔄 Iniciando sincronização automática', {
-      intervalMs,
-      timestamp: new Date().toISOString()
+  // ===== SINCRONIZAÇÃO PRINCIPAL =====
+
+  // Sincronizar tudo (formulários + respostas + anexos)
+  async syncAll(trigger: SyncTrigger): Promise<SyncResult> {
+    if (!this.isInitialized) {
+      throw new Error('Serviço não inicializado');
+    }
+
+    if (this.isProcessing) {
+      console.log('⏳ [SyncService] Sincronização já em andamento');
+      return {
+        success: false,
+        synced_count: 0,
+        error_count: 0,
+        errors: [{ item_id: 0, error: 'Sincronização já em andamento' }],
+        duration_ms: 0
+      };
+    }
+
+    try {
+      this.isProcessing = true;
+      const startTime = Date.now();
+
+      console.log(`🔄 [SyncService] Iniciando sincronização completa (trigger: ${trigger.type})`);
+
+      // 1. Sincronizar formulários (pull do servidor)
+      const formsResult = await this.syncForms(trigger);
+      
+      // 2. Sincronizar respostas (push para servidor)
+      const answersResult = await this.syncAnswers(trigger);
+      
+      // 3. Sincronizar anexos (push para servidor)
+      const attachmentsResult = await this.syncAttachments(trigger);
+
+      // 4. Consolidar resultados
+      const totalSynced = formsResult.synced_count + answersResult.synced_count + attachmentsResult.synced_count;
+      const totalErrors = formsResult.error_count + answersResult.error_count + attachmentsResult.error_count;
+      const allErrors = [
+        ...formsResult.errors,
+        ...answersResult.errors,
+        ...answersResult.errors.map(e => ({ ...e, item_id: e.item_id + 1000 })), // Offset para anexos
+        ...attachmentsResult.errors.map(e => ({ ...e, item_id: e.item_id + 2000 })) // Offset para anexos
+      ];
+
+      const result: SyncResult = {
+        success: totalErrors === 0,
+        synced_count: totalSynced,
+        error_count: totalErrors,
+        errors: allErrors,
+        duration_ms: Date.now() - startTime
+      };
+
+      console.log(`✅ [SyncService] Sincronização completa concluída:`, result);
+      return result;
+
+    } finally {
+      this.isProcessing = false;
+    }
+  }
+
+  // Sincronizar formulários (pull do servidor)
+  private async syncForms(trigger: SyncTrigger): Promise<SyncResult> {
+    try {
+      console.log('📋 [SyncService] Sincronizando formulários...');
+      
+      // Aqui você implementaria a lógica para buscar formulários do servidor
+      // Por enquanto, vamos simular
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      return {
+        success: true,
+        synced_count: 0,
+        error_count: 0,
+        errors: [],
+        duration_ms: 500
+      };
+    } catch (error) {
+      console.error('❌ [SyncService] Erro ao sincronizar formulários:', error);
+      return {
+        success: false,
+        synced_count: 0,
+        error_count: 1,
+        errors: [{ item_id: 0, error: 'Erro ao sincronizar formulários' }],
+        duration_ms: 0
+      };
+    }
+  }
+
+  // Sincronizar respostas (push para servidor)
+  private async syncAnswers(trigger: SyncTrigger): Promise<SyncResult> {
+    try {
+      console.log('📝 [SyncService] Sincronizando respostas...');
+      
+      // Buscar respostas pendentes do outbox
+      const pendingAnswers = await databaseService.getOutboxItems('queued');
+      const answerItems = pendingAnswers.filter(item => item.kind === 'answer');
+      
+      if (answerItems.length === 0) {
+        return {
+          success: true,
+          synced_count: 0,
+          error_count: 0,
+          errors: [],
+          duration_ms: 0
+        };
+      }
+
+      // Processar usando o algoritmo de sync
+      const result = await syncAlgorithm.processOutbox(
+        answerItems,
+        { isOnline: true, isConnected: true, connectionType: 'wifi', lastCheck: Date.now(), isChecking: false },
+        this.createApiClient(),
+        databaseService
+      );
+
+      return result;
+    } catch (error) {
+      console.error('❌ [SyncService] Erro ao sincronizar respostas:', error);
+      return {
+        success: false,
+        synced_count: 0,
+        error_count: 1,
+        errors: [{ item_id: 0, error: 'Erro ao sincronizar respostas' }],
+        duration_ms: 0
+      };
+    }
+  }
+
+  // Sincronizar anexos (push para servidor)
+  private async syncAttachments(trigger: SyncTrigger): Promise<SyncResult> {
+    try {
+      console.log('📎 [SyncService] Sincronizando anexos...');
+      
+      // Buscar anexos pendentes do outbox
+      const pendingAttachments = await databaseService.getOutboxItems('queued');
+      const attachmentItems = pendingAttachments.filter(item => item.kind === 'attachment');
+      
+      if (attachmentItems.length === 0) {
+        return {
+          success: true,
+          synced_count: 0,
+          error_count: 0,
+          errors: [],
+          duration_ms: 0
+        };
+      }
+
+      // Processar usando o algoritmo de sync
+      const result = await syncAlgorithm.processOutbox(
+        attachmentItems,
+        { isOnline: true, isConnected: true, connectionType: 'wifi', lastCheck: Date.now(), isChecking: false },
+        this.createApiClient(),
+        databaseService
+      );
+
+      return result;
+    } catch (error) {
+      console.error('❌ [SyncService] Erro ao sincronizar anexos:', error);
+      return {
+        success: false,
+        synced_count: 0,
+        error_count: 1,
+        errors: [{ item_id: 0, error: 'Erro ao sincronizar anexos' }],
+        duration_ms: 0
+      };
+    }
+  }
+
+  // ===== SINCRONIZAÇÃO ESPECÍFICA =====
+
+  // Sincronizar apenas formulários
+  async syncFormsOnly(): Promise<SyncResult> {
+    return await this.syncForms({ type: 'manual', timestamp: Date.now() });
+  }
+
+  // Sincronizar apenas respostas
+  async syncAnswersOnly(): Promise<SyncResult> {
+    return await this.syncAnswers({ type: 'manual', timestamp: Date.now() });
+  }
+
+  // Sincronizar apenas anexos
+  async syncAttachmentsOnly(): Promise<SyncResult> {
+    return await this.syncAttachments({ type: 'manual', timestamp: Date.now() });
+  }
+
+  // ===== FILA DE SINCRONIZAÇÃO =====
+
+  // Adicionar à fila de sincronização
+  async queueSync(syncFunction: () => Promise<SyncResult>): Promise<void> {
+    this.syncQueue.push(async () => {
+      try {
+        await syncFunction();
+      } catch (error) {
+        console.error('❌ [SyncService] Erro na fila de sincronização:', error);
+      }
     });
 
-    if (this.autoSyncInterval) {
-      this.log('⚠️ Sincronização automática já está ativa', {
-        existingInterval: this.autoSyncInterval,
-        timestamp: new Date().toISOString()
-      }, 'warning');
+    // Processar fila se não estiver processando
+    if (!this.isProcessing) {
+      this.processQueue();
+    }
+  }
+
+  // Processar fila de sincronização
+  private async processQueue(): Promise<void> {
+    if (this.syncQueue.length === 0 || this.isProcessing) {
       return;
     }
 
-    this.autoSyncInterval = setInterval(async () => {
-      this.log('⏰ Executando sincronização automática', {
-        timestamp: new Date().toISOString(),
-        interval: intervalMs
-      });
+    try {
+      this.isProcessing = true;
       
-      await this.syncOfflineData();
-    }, intervalMs);
-
-    this.log('✅ Sincronização automática iniciada', {
-      intervalMs,
-      intervalId: this.autoSyncInterval,
-      timestamp: new Date().toISOString()
-    }, 'success');
-  }
-
-  stopAutoSync(): void {
-    if (this.autoSyncInterval) {
-      this.log('🛑 Parando sincronização automática', {
-        intervalId: this.autoSyncInterval,
-        timestamp: new Date().toISOString()
-      });
-
-      clearInterval(this.autoSyncInterval);
-      this.autoSyncInterval = null;
-      
-      this.log('✅ Sincronização automática parada', {
-        timestamp: new Date().toISOString()
-      }, 'success');
-    } else {
-      this.log('ℹ️ Nenhuma sincronização automática ativa para parar', {
-        timestamp: new Date().toISOString()
-      });
+      while (this.syncQueue.length > 0) {
+        const syncFunction = this.syncQueue.shift();
+        if (syncFunction) {
+          await syncFunction();
+        }
+      }
+    } finally {
+      this.isProcessing = false;
     }
   }
 
-  async forceSync(): Promise<boolean> {
-    this.log('🚀 Forçando sincronização manual', {
-      timestamp: new Date().toISOString()
-    });
+  // ===== UTILITÁRIOS =====
 
-    const result = await this.syncOfflineData();
-    
-    if (result) {
-      this.log('✅ Sincronização forçada concluída com sucesso', {
-        timestamp: new Date().toISOString()
-      }, 'success');
-    } else {
-      this.log('❌ Sincronização forçada falhou', {
-        timestamp: new Date().toISOString()
-      }, 'error');
+  // Criar cliente API (mock para testes)
+  private createApiClient() {
+    return {
+      post: async (url: string, data: any, options: any) => {
+        // Simular delay de rede
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
+        // Simular sucesso (90% das vezes)
+        if (Math.random() > 0.1) {
+          return { ok: true, status: 200 };
+        } else {
+          throw new Error('Erro simulado da API');
+        }
+      },
+      uploadFile: async (filePath: string, options: any) => {
+        // Simular upload
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+        if (Math.random() > 0.1) {
+          return { ok: true, status: 200, json: () => Promise.resolve({ url: `https://example.com/files/${Date.now()}` }) };
+        } else {
+          throw new Error('Erro simulado no upload');
+        }
+      }
+    };
+  }
+
+  // Verificar se está processando
+  isCurrentlyProcessing(): boolean {
+    return this.isProcessing;
+  }
+
+  // Obter tamanho da fila
+  getQueueSize(): number {
+    return this.syncQueue.length;
+  }
+
+  // Limpar fila
+  clearQueue(): void {
+    this.syncQueue = [];
+    console.log('🗑️ [SyncService] Fila de sincronização limpa');
+  }
+
+  // Obter estatísticas
+  async getStats(): Promise<{ pending: number; errors: number; lastSync: number }> {
+    try {
+      const stats = await databaseService.getSyncStats();
+      return {
+        pending: stats.total_pending,
+        errors: stats.total_errors,
+        lastSync: stats.last_sync
+      };
+    } catch (error) {
+      console.error('❌ [SyncService] Erro ao obter estatísticas:', error);
+      return { pending: 0, errors: 0, lastSync: 0 };
     }
-
-    return result;
-  }
-
-  getSyncStatus(): { isOnline: boolean; lastSync: Date | null; autoSyncActive: boolean } {
-    const status = {
-      isOnline: this.isOnline,
-      lastSync: new Date(), // Simulado
-      autoSyncActive: this.autoSyncInterval !== null
-    };
-
-    this.log('📊 Status de sincronização consultado', {
-      status,
-      timestamp: new Date().toISOString()
-    });
-
-    return status;
-  }
-
-  getPendingItemsCount(): number {
-    // Simulado - retorna 0 para teste
-    const count = 0;
-    
-    this.log('📋 Contagem de itens pendentes consultada', {
-      count,
-      timestamp: new Date().toISOString()
-    });
-
-    return count;
-  }
-
-  async clearOfflineData(): Promise<void> {
-    this.log('🗑️ Limpando dados offline', {
-      timestamp: new Date().toISOString()
-    });
-
-    // Simular limpeza
-    await new Promise(resolve => setTimeout(resolve, 500));
-    
-    this.log('✅ Dados offline limpos com sucesso', {
-      timestamp: new Date().toISOString()
-    }, 'success');
-  }
-
-  // Método para obter informações de debug
-  getDebugInfo(): any {
-    const debugInfo = {
-      isOnline: this.isOnline,
-      autoSyncActive: this.autoSyncInterval !== null,
-      autoSyncInterval: this.autoSyncInterval,
-      debugMode: this.debugMode,
-      timestamp: new Date().toISOString()
-    };
-
-    this.log('🔍 Informações de debug solicitadas', {
-      debugInfo,
-      timestamp: new Date().toISOString()
-    });
-
-    return debugInfo;
-  }
-
-  // Método para ativar/desativar modo debug
-  setDebugMode(enabled: boolean): void {
-    this.debugMode = enabled;
-    this.log(`🔧 Modo debug ${enabled ? 'ativado' : 'desativado'}`, {
-      debugMode: this.debugMode,
-      timestamp: new Date().toISOString()
-    });
   }
 }
+
+// Instância global do serviço de sincronização
 export const syncService = new SyncService();
-export default syncService;
+
+// Funções utilitárias para uso direto
+export const initializeSyncService = () => syncService.initialize();
+export const getSyncService = () => syncService;
 

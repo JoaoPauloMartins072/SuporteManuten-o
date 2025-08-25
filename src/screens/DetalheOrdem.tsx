@@ -14,6 +14,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { OfflineResponseService } from '../services/offlineResponseService';
 import { fetchOrderDetails } from '../services/orderService';
+import { useCacheSync } from '../context/CacheSyncContext';
 import FormularioOrdem from '../components/FormularioOrdem';
 import Procedimento from '../components/Procedimento';
 import Comissionamento from '../components/Comissionamento';
@@ -42,6 +43,9 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
   const { isOnline, hasPendingItems, syncData } = useOfflineMode();
   // Estado para controlar o refresh
   const [isRefreshing, setIsRefreshing] = useState(false);
+  
+  // Hook para sincronização de cache
+  const { syncAllCaches, syncState: cacheSyncState, pendingItems } = useCacheSync();
   
   // Estado para controlar se o card está minimizado
   const [isCardMinimized, setIsCardMinimized] = useState(false);
@@ -79,15 +83,47 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
 
   // Funções para o header
   const getStatusText = () => {
-    if (isOnline) return 'Online';
-    if (hasPendingItems) return 'Pendente';
+    if (isOnline) {
+      if (pendingItems > 0) {
+        return `Online (${pendingItems} pendente${pendingItems > 1 ? 's' : ''})`;
+      }
+      return 'Online';
+    }
+    if (hasPendingItems || pendingItems > 0) {
+      return `Pendente (${Math.max(hasPendingItems ? 1 : 0, pendingItems)})`;
+    }
     return 'Offline';
   };
 
   const getStatusColor = () => {
-    if (isOnline) return '#4CAF50'; // Verde
-    if (hasPendingItems) return '#FF9800'; // Amarelo
-    return '#F44336'; // Vermelho
+    if (isOnline) {
+      if (pendingItems > 0) {
+        return '#FF9800'; // Amarelo para pendente
+      }
+      return '#4CAF50'; // Verde para online
+    }
+    if (hasPendingItems || pendingItems > 0) {
+      return '#FF9800'; // Amarelo para pendente
+    }
+    return '#F44336'; // Vermelho para offline
+  };
+
+  const getStatusStyle = () => {
+    const baseStyle = {
+      backgroundColor: '#fff',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: '#e0e0e0',
+      shadowColor: '#000',
+      shadowOpacity: 0.1,
+      shadowRadius: 2,
+      shadowOffset: { width: 0, height: 1 },
+      elevation: 2,
+    };
+
+    return baseStyle;
   };
 
   // Função para lidar com o refresh
@@ -98,7 +134,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     
     try {
       if (isOnline) {
-        // Se estiver online, buscar dados mais recentes do banco
+        // Se estiver online, sincronizar com banco e atualizar caches
         console.log('🔄 [Refresh] Sincronizando com banco de dados...');
         
         // Buscar detalhes atualizados da OS
@@ -113,15 +149,19 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
         // Sincronizar dados offline pendentes
         await syncData();
         
+        // Atualizar caches dos formulários (sem enviar dados)
+        console.log('💾 [Refresh] Atualizando caches dos formulários...');
+        await syncAllCaches();
+        
       } else {
-        // Se estiver offline, salvar dados atuais no cache
-        console.log('🔄 [Refresh] Salvando dados atuais no cache...');
+        // Se estiver offline, atualizar caches locais e marcar como pendente
+        console.log('📱 [Refresh] Modo offline - atualizando caches locais...');
         
-        // Aqui você pode implementar a lógica para salvar
-        // os dados atuais dos formulários no cache
-        // Por exemplo, salvar respostas não enviadas
+        // Atualizar caches com dados locais
+        // Marcar como pendente para sincronização futura
+        await syncAllCaches();
         
-        console.log('✅ [Refresh] Dados salvos no cache');
+        console.log('✅ [Refresh] Caches atualizados e marcados como pendentes');
       }
       
     } catch (error) {
@@ -130,7 +170,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     } finally {
       setIsRefreshing(false);
     }
-  }, [isOnline, ordemId, syncData]);
+  }, [isOnline, ordemId, syncData, syncAllCaches]);
 
   // Configurar header dinâmico - Abordagem mais robusta
   useEffect(() => {
@@ -175,7 +215,10 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
           headerRight: () => (
             <View style={styles.headerRight}>
               <TouchableOpacity
-                style={[styles.refreshButton, isRefreshing && styles.refreshButtonDisabled]}
+                style={[
+                  styles.refreshButton,
+                  isRefreshing && { opacity: 0.6 }
+                ]}
                 onPress={handleRefresh}
                 disabled={isRefreshing}
               >
@@ -185,14 +228,17 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
                   color={isRefreshing ? '#999' : '#fff'}
                 />
               </TouchableOpacity>
-              <View style={styles.statusContainer}>
-                {screenWidth < 400 ? (
-                  <View style={[styles.statusDot, { backgroundColor: getStatusColor() }]} />
-                ) : (
-                  <Text style={[styles.statusText, { color: getStatusColor() }]}>
-                    {getStatusText()}
-                  </Text>
-                )}
+              {/* Status */}
+              <View style={getStatusStyle()}>
+                <Text style={{
+                  color: getStatusColor(),
+                  fontSize: 16, // +2px do tamanho anterior
+                  fontWeight: '700', // Mais grosso
+                  textAlign: 'center',
+                  letterSpacing: 0.3,
+                }}>
+                  {getStatusText()}
+                </Text>
               </View>
             </View>
           ),
@@ -376,31 +422,17 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 10,
-  },
-  statusContainer: {
-    marginRight: 15,
-    alignItems: 'center',
-  },
-  statusDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#fff',
+    gap: 12,
   },
   refreshButton: {
-    backgroundColor: '#ff820d',
+    backgroundColor: 'transparent',
     padding: 8,
     borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
-  refreshButtonDisabled: {
-    backgroundColor: '#ccc',
+  refreshIcon: {
+    width: 24,
+    height: 24,
+    tintColor: '#fff',
   },
   // Card de detalhes fixo (azul) - mantido como está
   ordemCard: {

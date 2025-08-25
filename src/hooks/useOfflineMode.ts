@@ -105,6 +105,13 @@ export const useOfflineMode = () => {
 
     initializeOfflineMode();
 
+    // Verificar conectividade a cada 5 segundos para mobile
+    const connectivityInterval = setInterval(async () => {
+      if (isMounted) {
+        await checkNetworkStatus();
+      }
+    }, 5000);
+
     // Configurar listeners para mudanças de conectividade
     const removeConnectivityListener = connectivityService.addListener((status) => {
       if (isMounted) {
@@ -120,6 +127,7 @@ export const useOfflineMode = () => {
     return () => {
       console.log('[useOfflineMode] Cleanup do useEffect');
       isMounted = false;
+      clearInterval(connectivityInterval);
       removeConnectivityListener();
     };
   }, [checkNetworkStatus, checkPendingItems, syncData]);

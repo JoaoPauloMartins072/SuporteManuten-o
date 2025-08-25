@@ -6,29 +6,43 @@ import ImageUploader from './ImageUploader';
 import OfflineResponseService from '../services/offlineResponseService';
 import { submitQuizResponse } from '../services/quizResponseService';
 import { useOfflineMode } from '../hooks/useOfflineMode';
+import { useSmartCache, SyncState } from '../hooks/useSmartCache';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
+import { useCacheSync } from '../context/CacheSyncContext';
+
+// Interface estendida para incluir dados do formulário
+interface FormularioOrdemData extends QuizApiResponse {
+  formData: Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>;
+  perguntaImagens: PerguntaImagem[];
+}
 
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
-  const [resultado, setResultado] = useState<QuizApiResponse | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>>({});
-  const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
-  const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]); // Estado para controlar os itens enviados
-  
-  // Hook para modo offline
-  const { saveOffline, isOnline, hasPendingItems } = useOfflineMode();
-
-  const loadFormData = async () => {
-    setLoading(true);
-    try {
+  // Sistema de cache inteligente para dados do quiz
+  const {
+    data: resultado,
+    isLoading: loading,
+    error,
+    syncState,
+    loadData,
+    updateCache,
+    syncWithDatabase,
+    saveData,
+    refresh
+  } = useSmartCache<FormularioOrdemData>(
+    {
+      key: `formulario_ordem_${orderServiceId}`,
+      version: '1.0.0',
+      ttl: 300000, // 5 minutos
+      autoSync: false // Sincronização manual
+    },
+    // Função para buscar do banco
+    async () => {
+      console.log('🌐 [FormularioOrdem] Buscando dados do banco...');
       const quizData = await fetchQuizData();
-      setResultado(quizData || { items: [], resultado: '' });
-  
       const savedResponses = await fetchSavedResponses(orderServiceId);
-      console.log("Respostas salvas (incluindo imagens):", savedResponses);
-
+      
+      // Processar respostas salvas
       const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
         acc[response.quizId] = {
           text: response.observacao || '',
@@ -38,15 +52,12 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         };
         return acc;
       }, {}) || {};
-  
-      const fetchImagePromises: Promise<PerguntaImagem>[] = [];
-  
+
       // Pré-carregar URLs das imagens
+      const fetchImagePromises: Promise<PerguntaImagem>[] = [];
       for (const response of savedResponses) {
         if (response.imagens && response.imagens.length > 0) {
           for (const image of response.imagens) {
-            // Acumula as promessas de fetchImage
-            console.log("Carregando imagem com ID:", image.id);
             fetchImagePromises.push(
               fetchImage(image.id).then((imagemUrl) => ({
                 idPergunta: response.quizId,
@@ -56,59 +67,156 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
           }
         }
       }
-  
-      // Aguarda todas as promessas concluírem
+      
       const perguntasImagensQuiz = await Promise.all(fetchImagePromises);
-  
-      setPerguntaImagens(perguntasImagensQuiz);
-      setFormData(initialFormData);
-      console.log("URLs das imagens carregadas:", perguntasImagensQuiz);
-
-    } catch (err) {
-      console.error('Erro ao carregar perguntas:', err);
-      setError('Erro ao carregar perguntas do formulário.');
-    } finally {
-      setLoading(false);
+      
+      return {
+        ...quizData,
+        formData: initialFormData,
+        perguntaImagens: perguntasImagensQuiz
+      };
     }
-  };
+  );
+
+  // Estados locais para formulário
+  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>>({});
+  const [submittedItems, setSubmittedItems] = useState<number[]>([]);
+  const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
   
-
+  // Hook para modo offline
+  const { saveOffline, isOnline, hasPendingItems } = useOfflineMode();
+  
+  // Hook para sincronização de cache
+  const { addSyncListener, removeSyncListener, markAsPending, clearPending } = useCacheSync();
+  
+  // Sincronizar dados do cache quando carregados
   useEffect(() => {
-    loadFormData();
-  }, [orderServiceId]);
+    if (resultado) {
+      console.log('💾 [FormularioOrdem] Dados carregados do cache, sincronizando estados locais...');
+      setFormData(resultado.formData || {});
+      setPerguntaImagens(resultado.perguntaImagens || []);
+    }
+  }, [resultado]);
 
+  // Adicionar listener de sincronização
+  useEffect(() => {
+    const componentId = `FormularioOrdem_${orderServiceId}`;
+    
+    // Função de sincronização que será chamada pelo header
+    const syncCallback = async () => {
+      console.log('🔄 [FormularioOrdem] Sincronização solicitada pelo header...');
+      try {
+        // Atualizar cache com dados do banco
+        await refresh();
+        console.log('✅ [FormularioOrdem] Sincronização concluída');
+      } catch (error) {
+        console.error('❌ [FormularioOrdem] Erro na sincronização:', error);
+      }
+    };
+
+    // Registrar listener
+    addSyncListener(componentId, syncCallback);
+
+    // Cleanup: remover listener quando componente for desmontado
+    return () => {
+      removeSyncListener(componentId);
+    };
+  }, [orderServiceId, addSyncListener, removeSyncListener, refresh]);
+
+  // Funções de manipulação do formulário
   const handleSwitchChange = (id: number, value: boolean) => {
-    setFormData((prevData) => ({
-      ...prevData,
-      [id]: { ...prevData[id], approved: value },
-    }));
+    const newFormData = {
+      ...formData,
+      [id]: { ...formData[id], approved: value },
+    };
+    setFormData(newFormData);
+    
+    // Atualizar cache com dados modificados
+    if (resultado) {
+      updateCache({
+        ...resultado,
+        formData: newFormData
+      });
+      
+      // Marcar como pendente para sincronização
+      markAsPending(`FormularioOrdem_${orderServiceId}`);
+    }
   };
 
   const handleTextChange = (id: number, value: string) => {
-    setFormData((prevData) => ({
-      ...prevData,
-      [id]: { ...prevData[id], text: value },
-    }));
+    const newFormData = {
+      ...formData,
+      [id]: { ...formData[id], text: value },
+    };
+    setFormData(newFormData);
+    
+    // Atualizar cache com dados modificados
+    if (resultado) {
+      updateCache({
+        ...resultado,
+        formData: newFormData
+      });
+      
+      // Marcar como pendente para sincronização
+      markAsPending(`FormularioOrdem_${orderServiceId}`);
+    }
   };
 
   const handleSelectChange = (id: number, value: string) => {
-    setFormData((prevData) => ({
-      ...prevData,
-      [id]: { ...prevData[id], selected: value },
-    }));
+    const newFormData = {
+      ...formData,
+      [id]: { ...formData[id], selected: value },
+    };
+    setFormData(newFormData);
+    
+    // Atualizar cache com dados modificados
+    if (resultado) {
+      updateCache({
+        ...resultado,
+        formData: newFormData
+      });
+      
+      // Marcar como pendente para sincronização
+      markAsPending(`FormularioOrdem_${orderServiceId}`);
+    }
   };
 
   const handleImageUpload = (id: number, imagemUri: string) => {
-
-    setPerguntaImagens((prevPerguntaImagens) => [
-      ...prevPerguntaImagens,
+    const newPerguntaImagens = [
+      ...perguntaImagens,
       { idPergunta: id, imagemUri }
-    ]);
+    ];
+    setPerguntaImagens(newPerguntaImagens);
+    
+    // Atualizar cache com dados modificados
+    if (resultado) {
+      updateCache({
+        ...resultado,
+        perguntaImagens: newPerguntaImagens
+      });
+      
+      // Marcar como pendente para sincronização
+      markAsPending(`FormularioOrdem_${orderServiceId}`);
+    }
   };
 
   const handleImageDelete = (id: number, imagemUri: string) => {
-    setPerguntaImagens((prevPerguntaImagens) => prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imagemUri && pergunta.idPergunta == id));
-  }
+    const newPerguntaImagens = perguntaImagens.filter(
+      (pergunta) => pergunta.imagemUri !== imagemUri && pergunta.idPergunta === id
+    );
+    setPerguntaImagens(newPerguntaImagens);
+    
+    // Atualizar cache com dados modificados
+    if (resultado) {
+      updateCache({
+        ...resultado,
+        perguntaImagens: newPerguntaImagens
+      });
+      
+      // Marcar como pendente para sincronização
+      markAsPending(`FormularioOrdem_${orderServiceId}`);
+    }
+  };
 
   const fetchImage = async (imageId: string) => {
     try {
@@ -246,7 +354,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
   return (
     <View style={styles.container}>
-      
       {resultado && resultado.items && (
         <View>
           {resultado.items
