@@ -9,10 +9,8 @@ import {
   Platform,
   Alert,
 } from 'react-native';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useOfflineMode } from '../hooks/useOfflineMode';
-import { OfflineResponseService } from '../services/offlineResponseService';
 import { fetchOrderDetails } from '../services/orderService';
 import { useCacheSync } from '../context/CacheSyncContext';
 import FormularioOrdem from '../components/FormularioOrdem';
@@ -26,9 +24,6 @@ interface DetalheOrdemProps {
 }
 
 const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
-  console.log('[DetalheOrdem] Componente renderizado');
-  console.log('[DetalheOrdem] Props recebidas:', { route, navigation: !!navigation });
-  
   const { ordemId } = route.params as { ordemId: number };
   const [activeTab, setActiveTab] = useState(0);
   const [ordem, setOrdem] = useState<OrdemDeServico | null>(null);
@@ -85,9 +80,6 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
 
     return () => subscription?.remove();
   }, []);
-
-  // Log para debug - removido hasPendingItems
-  console.log('[DetalheOrdem] useOfflineMode values:', { isOnline });
 
   // Carregar detalhes da OS
   useEffect(() => {
@@ -150,47 +142,36 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     try {
       if (isOnline) {
         // Se estiver online, sincronizar com banco e atualizar caches
-        console.log('🔄 [Refresh] Sincronizando com banco de dados...');
         
         // Buscar detalhes atualizados da OS
         if (ordemId) {
           const updatedOrder = await fetchOrderDetails(ordemId);
           if (updatedOrder) {
             setOrdem(updatedOrder);
-            console.log('✅ [Refresh] OS atualizada com sucesso');
           }
         }
         
         // Sincronizar dados offline pendentes
         await syncData();
         
-        // Atualizar caches dos formulários (sem enviar dados)
-        console.log('💾 [Refresh] Atualizando caches dos formulários...');
+        // Atualizar caches dos formulários
         await syncAllCaches();
         
       } else {
-        // Se estiver offline, atualizar caches locais e marcar como pendente
-        console.log('📱 [Refresh] Modo offline - atualizando caches locais...');
-        
-        // Atualizar caches com dados locais
-        // Marcar como pendente para sincronização futura
+        // Se estiver offline, atualizar caches locais
         await syncAllCaches();
-        
-        console.log('✅ [Refresh] Caches atualizados e marcados como pendentes');
       }
       
     } catch (error) {
-      console.error('❌ [Refresh] Erro durante refresh:', error);
+      console.error('Erro durante refresh:', error);
       Alert.alert('Erro', 'Não foi possível atualizar os dados');
     } finally {
       setIsRefreshing(false);
     }
-  }, [isOnline, ordemId, syncData, syncAllCaches]);
+  }, [isOnline, ordemId, syncData, syncAllCaches, isRefreshing]);
 
-  // Configurar header dinâmico - Abordagem mais robusta
+  // Configurar header dinâmico
   useEffect(() => {
-    console.log('[DetalheOrdem] Configurando header da rota');
-    
     const configureHeader = () => {
       try {
         // Configurar o header da rota atual
@@ -258,8 +239,6 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
             </View>
           ),
         });
-        
-        console.log('[DetalheOrdem] Header da rota configurado com sucesso');
       } catch (error) {
         console.error('[DetalheOrdem] Erro ao configurar header da rota:', error);
       }
@@ -270,13 +249,11 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     
     // Também configurar quando a tela receber foco
     const unsubscribe = navigation.addListener('focus', () => {
-      console.log('[DetalheOrdem] Tela recebeu foco, reconfigurando header');
       configureHeader();
     });
 
     // Configurar header novamente após um pequeno delay para garantir que funcione
     const timeoutId = setTimeout(() => {
-      console.log('[DetalheOrdem] Reconfigurando header após delay');
       configureHeader();
     }, 100);
 
@@ -307,15 +284,9 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     );
   }
 
-  // Detectar se está no web - DETECÇÃO MAIS ROBUSTA
+  // Detectar se está no web
   const isWeb = Platform.OS === 'web';
   
-  // Detecção adicional para garantir que funcione
-  const isMobilePlatform = Platform.OS === 'ios' || Platform.OS === 'android';
-  
-  // Debug: verificar plataforma detectada
-  console.log(`🔍 [DetalheOrdem] Plataforma: ${Platform.OS}, isWeb: ${isWeb}`);
-
   // Detectar se deve mostrar apenas ícones
   const shouldShowIconsOnly = screenWidth < 600;
 

@@ -4,64 +4,29 @@ import { colors } from '../../assets/theme';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { connectivityService } from '../services/connectivityService';
 import LoggingControlPanel from './LoggingControlPanel';
-import { shouldLogSubCategory } from '../config/loggingConfig';
-
-// Cores locais para complementar o tema
-const localColors = {
-  error: '#dc3545',
-  warning: '#ffc107',
-  success: '#28a745',
-  surface: '#f8f9fa',
-  white: '#ffffff',
-  border: '#dee2e6',
-  shadow: '#000000',
-  info: '#17a2b8',
-  text: '#212529',
-};
+import { logForm, logSuccess, logError, logWarning } from '../utils/logging/logger';
 
 const OfflineStatusBar: React.FC = () => {
   const { isOnline, syncData, toggleDebugMode, debugMode, forceConnectivityCheck, simulateConnectivityChange } = useOfflineMode();
   const [showLoggingPanel, setShowLoggingPanel] = useState(false);
 
-  // Sistema de logging detalhado
-  const log = (message: string, data?: any, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
-    if (!shouldLogSubCategory('offline', 'hook')) return;
-    
-    const timestamp = new Date().toISOString();
-    const prefix = `[OfflineStatusBar] [${timestamp}]`;
-    
-    switch (type) {
-      case 'success':
-        console.log(`✅ ${prefix} ${message}`, data || '');
-        break;
-      case 'warning':
-        console.warn(`⚠️ ${prefix} ${message}`, data || '');
-        break;
-      case 'error':
-        console.error(`❌ ${prefix} ${message}`, data || '');
-        break;
-      default:
-        console.log(`ℹ️ ${prefix} ${message}`, data || '');
-    }
-  };
-
   const handleSync = async () => {
     try {
-      log('🔄 Iniciando sincronização manual', { timestamp: new Date().toISOString() });
+      logForm('sincronizacao_iniciada', 'offline_status_bar', { timestamp: new Date().toISOString() });
       
       const success = await syncData();
       if (success) {
-        log('✅ Sincronização manual concluída com sucesso', { timestamp: new Date().toISOString() }, 'success');
+        logSuccess('OfflineStatusBar', 'Sincronização manual concluída com sucesso', { timestamp: new Date().toISOString() });
         Alert.alert('Sucesso', 'Dados sincronizados com sucesso!');
       } else {
-        log('❌ Sincronização manual falhou', { timestamp: new Date().toISOString() }, 'error');
+        logError('OfflineStatusBar', 'Sincronização manual falhou', { timestamp: new Date().toISOString() });
         Alert.alert('Erro', 'Falha na sincronização. Tente novamente.');
       }
     } catch (error) {
-      log('❌ Erro inesperado durante sincronização', { 
+      logError('OfflineStatusBar', 'Erro inesperado durante sincronização', { 
         error: error instanceof Error ? error.message : String(error),
         timestamp: new Date().toISOString()
-      }, 'error');
+      });
       
       Alert.alert('Erro', 'Erro inesperado durante a sincronização.');
     }
@@ -69,14 +34,14 @@ const OfflineStatusBar: React.FC = () => {
 
   const handleConnectivityCheck = async () => {
     try {
-      log('🔍 Verificação manual de conectividade solicitada', { timestamp: new Date().toISOString() });
+      logForm('verificacao_conectividade', 'offline_status_bar', { timestamp: new Date().toISOString() });
       
       const isOnline = await forceConnectivityCheck();
       
-      log('✅ Verificação de conectividade concluída', { 
+      logSuccess('OfflineStatusBar', 'Verificação de conectividade concluída', { 
         isOnline,
         timestamp: new Date().toISOString()
-      }, 'success');
+      });
       
       Alert.alert(
         'Status de Conectividade',
@@ -84,17 +49,17 @@ const OfflineStatusBar: React.FC = () => {
         [{ text: 'OK' }]
       );
     } catch (error) {
-      log('❌ Erro na verificação de conectividade', { 
+      logError('OfflineStatusBar', 'Erro na verificação de conectividade', { 
         error: error instanceof Error ? error.message : String(error),
         timestamp: new Date().toISOString()
-      }, 'error');
+      });
       
       Alert.alert('Erro', 'Erro ao verificar conectividade.');
     }
   };
 
   const handleSimulateConnectivity = () => {
-    log('🧪 Simulação de conectividade solicitada', { timestamp: new Date().toISOString() });
+    logForm('simulacao_conectividade', 'offline_status_bar', { timestamp: new Date().toISOString() });
     
     Alert.alert(
       'Simular Conectividade',
@@ -104,14 +69,14 @@ const OfflineStatusBar: React.FC = () => {
         { 
           text: '🌐 Online', 
           onPress: () => {
-            log('🧪 Simulando status online', { timestamp: new Date().toISOString() });
+            logForm('simulando_online', 'offline_status_bar', { timestamp: new Date().toISOString() });
             simulateConnectivityChange(true);
           }
         },
         { 
           text: '📱 Offline', 
           onPress: () => {
-            log('🧪 Simulando status offline', { timestamp: new Date().toISOString() });
+            logForm('simulando_offline', 'offline_status_bar', { timestamp: new Date().toISOString() });
             simulateConnectivityChange(false);
           }
         }
@@ -125,8 +90,8 @@ const OfflineStatusBar: React.FC = () => {
   };
 
   const getStatusColor = () => {
-    if (!isOnline) return localColors.error;
-    return localColors.success;
+    if (!isOnline) return colors.error;
+    return colors.success;
   };
 
   const getStatusIcon = () => {
@@ -197,13 +162,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: localColors.surface,
+    backgroundColor: colors.surface,
     borderLeftWidth: 4,
     marginHorizontal: 16,
     marginVertical: 8,
     borderRadius: 8,
     elevation: 2,
-    shadowColor: localColors.shadow,
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -233,7 +198,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   syncButtonText: {
-    color: localColors.white,
+    color: colors.white,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -241,30 +206,30 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: localColors.border,
-    backgroundColor: localColors.info,
+    borderColor: colors.border,
+    backgroundColor: colors.info,
   },
   connectivityButtonText: {
     fontSize: 16,
-    color: localColors.white,
+    color: colors.white,
   },
   simulateButton: {
     padding: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: localColors.border,
-    backgroundColor: localColors.warning,
+    borderColor: colors.border,
+    backgroundColor: colors.warning,
   },
   simulateButtonText: {
     fontSize: 16,
-    color: localColors.text,
+    color: colors.text,
   },
   debugButton: {
     padding: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: localColors.border,
-    backgroundColor: localColors.surface,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   debugButtonActive: {
     backgroundColor: colors.primary,
@@ -274,18 +239,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   debugButtonTextActive: {
-    color: localColors.white,
+    color: colors.white,
   },
   logsButton: {
     padding: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: localColors.border,
-    backgroundColor: localColors.info,
+    borderColor: colors.border,
+    backgroundColor: colors.info,
   },
   logsButtonText: {
     fontSize: 16,
-    color: localColors.white,
+    color: colors.white,
   },
 });
 

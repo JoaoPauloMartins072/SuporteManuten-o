@@ -31,6 +31,44 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }
   };
 
+  // Função para carregar imagens das respostas salvas
+  const loadSavedResponseImages = async (savedResponses: any[]): Promise<PerguntaImagem[]> => {
+    const fetchImagePromises: Promise<PerguntaImagem | null>[] = [];
+    
+    for (const response of savedResponses) {
+      if (response.imagens && response.imagens.length > 0) {
+        for (const image of response.imagens) {
+          fetchImagePromises.push(
+            fetchImage(image.id).then((imagemUrl) => 
+              imagemUrl ? {
+                idPergunta: response.quizId,
+                imagemUri: imagemUrl,
+              } : null
+            )
+          );
+        }
+      }
+    }
+    
+    const perguntasImagensQuiz = (await Promise.all(fetchImagePromises))
+      .filter((item): item is PerguntaImagem => item !== null);
+    
+    return perguntasImagensQuiz;
+  };
+
+  // Função para processar respostas salvas
+  const processSavedResponses = (savedResponses: any[]): Record<number, any> => {
+    return savedResponses?.reduce((acc: any, response: any) => {
+      acc[response.quizId] = {
+        text: response.observacao || '',
+        selected: response.resposta || 'N/OK',
+        approved: response.reprovacao || false,
+        imagens: response.imagens || [],
+      };
+      return acc;
+    }, {}) || {};
+  };
+
   // Sistema de cache inteligente para dados do quiz
   const {
     data: resultado,
@@ -56,35 +94,10 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       const savedResponses = await fetchSavedResponses(orderServiceId);
       
       // Processar respostas salvas
-      const initialFormData = savedResponses?.reduce((acc: any, response: any) => {
-        acc[response.quizId] = {
-          text: response.observacao || '',
-          selected: response.resposta || 'N/OK',
-          approved: response.reprovacao || false,
-          imagens: response.imagens || [],
-        };
-        return acc;
-      }, {}) || {};
+      const initialFormData = processSavedResponses(savedResponses);
 
       // Pré-carregar URLs das imagens
-      const fetchImagePromises: Promise<PerguntaImagem | null>[] = [];
-      for (const response of savedResponses) {
-        if (response.imagens && response.imagens.length > 0) {
-          for (const image of response.imagens) {
-            fetchImagePromises.push(
-              fetchImage(image.id).then((imagemUrl) => 
-                imagemUrl ? {
-                  idPergunta: response.quizId,
-                  imagemUri: imagemUrl,
-                } : null
-              )
-            );
-          }
-        }
-      }
-      
-      const perguntasImagensQuiz = (await Promise.all(fetchImagePromises))
-        .filter((item): item is PerguntaImagem => item !== null);
+      const perguntasImagensQuiz = await loadSavedResponseImages(savedResponses || []);
       
       logForm('carregado', 'formulario_ordem', { 
         orderServiceId, 
@@ -150,11 +163,11 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     };
   }, [orderServiceId]); // Removidas dependências que causavam loops
 
-  // Funções de manipulação do formulário
-  const handleSwitchChange = (id: number, value: boolean) => {
+  // Funções de manipulação do formulário - REFATORADAS
+  const updateFormData = (id: number, updates: Partial<typeof formData[number]>) => {
     const newFormData = {
       ...formData,
-      [id]: { ...formData[id], approved: value },
+      [id]: { ...formData[id], ...updates },
     };
     setFormData(newFormData);
     
@@ -168,44 +181,18 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       // Marcar como pendente para sincronização
       markAsPending(`FormularioOrdem_${orderServiceId}`);
     }
+  };
+
+  const handleSwitchChange = (id: number, value: boolean) => {
+    updateFormData(id, { approved: value });
   };
 
   const handleTextChange = (id: number, value: string) => {
-    const newFormData = {
-      ...formData,
-      [id]: { ...formData[id], text: value },
-    };
-    setFormData(newFormData);
-    
-    // Atualizar cache com dados modificados
-    if (resultado) {
-      updateCache({
-        ...resultado,
-        formData: newFormData
-      });
-      
-      // Marcar como pendente para sincronização
-      markAsPending(`FormularioOrdem_${orderServiceId}`);
-    }
+    updateFormData(id, { text: value });
   };
 
   const handleSelectChange = (id: number, value: string) => {
-    const newFormData = {
-      ...formData,
-      [id]: { ...formData[id], selected: value },
-    };
-    setFormData(newFormData);
-    
-    // Atualizar cache com dados modificados
-    if (resultado) {
-      updateCache({
-        ...resultado,
-        formData: newFormData
-      });
-      
-      // Marcar como pendente para sincronização
-      markAsPending(`FormularioOrdem_${orderServiceId}`);
-    }
+    updateFormData(id, { selected: value });
   };
 
   const handleImageUpload = (id: number, imagemUri: string) => {
@@ -245,136 +232,118 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }
   };
 
-
-  const handleSubmit = async (subItemId: number) => {
+  // Função para preparar dados da resposta
+  const prepareResponseData = (subItemId: number) => {
     const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
-
-    // Filtrar as perguntas para obter imagens associadas ao subItemId
     const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
 
-    if (itemToSubmit) {
-      const resposta = {
-        orderServiceId: orderServiceId,
-        quizId: itemToSubmit.id,
-        response: formData[itemToSubmit.id]?.selected || 'N/OK',
-        reprovacao: formData[itemToSubmit.id]?.approved || false,
-        ArquivosUri: perguntas.map(pergunta => pergunta.imagemUri), // Adicionando imagens aqui
-        observacao: formData[itemToSubmit.id]?.text || '',
-      };
+    if (!itemToSubmit) return null;
 
-      logForm('enviando', 'formulario_ordem', { 
-        orderServiceId, 
-        questionId: itemToSubmit.id, 
-        response: resposta.response,
-        hasImages: resposta.ArquivosUri.length > 0
-      });
+    return {
+      orderServiceId: orderServiceId,
+      quizId: itemToSubmit.id,
+      response: formData[itemToSubmit.id]?.selected || 'N/OK',
+      reprovacao: formData[itemToSubmit.id]?.approved || false,
+      ArquivosUri: perguntas.map(pergunta => pergunta.imagemUri),
+      observacao: formData[itemToSubmit.id]?.text || '',
+    };
+  };
 
-      try {
-        // Se estiver offline, salvar localmente
-        if (!isOnline) {
-          logForm('salvando_offline', 'formulario_ordem', {
-            orderServiceId: resposta.orderServiceId,
-            quizId: resposta.quizId
-          });
+  // Função para salvar resposta offline
+  const saveResponseOffline = async (resposta: any) => {
+    logForm('salvando_offline', 'formulario_ordem', {
+      orderServiceId: resposta.orderServiceId,
+      quizId: resposta.quizId
+    });
 
-          // ✅ SALVAR NO CACHE OFFLINE primeiro
-          await OfflineResponseService.saveResponse({
-            orderServiceId: resposta.orderServiceId,
-            quizId: resposta.quizId,
-            resposta: resposta.response,
-            reprovacao: resposta.reprovacao,
-            observacao: resposta.observacao,
-            imagens: resposta.ArquivosUri
-              .filter((uri): uri is string => typeof uri === 'string')
-              .map(uri => ({ id: Date.now().toString(), uri }))
-          });
+    // Salvar no cache offline
+    await OfflineResponseService.saveResponse({
+      orderServiceId: resposta.orderServiceId,
+      quizId: resposta.quizId,
+      resposta: resposta.response,
+      reprovacao: resposta.reprovacao,
+      observacao: resposta.observacao,
+      imagens: resposta.ArquivosUri
+        .filter((uri: any): uri is string => typeof uri === 'string')
+        .map((uri: string) => ({ id: Date.now().toString(), uri }))
+    });
 
-          // ✅ SALVAR NO SISTEMA OFFLINE também (para sincronização futura)
-          const success = await saveOffline(
-            resposta.orderServiceId,
-            resposta.quizId,
-            resposta.response,
-            resposta.reprovacao,
-            resposta.observacao,
-            resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
-          );
+    // Salvar no sistema offline
+    const success = await saveOffline(
+      resposta.orderServiceId,
+      resposta.quizId,
+      resposta.response,
+      resposta.reprovacao,
+      resposta.observacao,
+      resposta.ArquivosUri.filter((uri: any): uri is string => typeof uri === 'string')
+    );
 
-          if (success) {
-            setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
-            logQueue('adicionado', `form_${resposta.orderServiceId}_${resposta.quizId}`, 'pendente');
-            logSuccess('FormularioOrdem', 'Dados salvos offline', { orderServiceId, quizId: resposta.quizId });
-            Alert.alert(
-              'Salvo Offline',
-              'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
-              [{ text: 'OK' }]
-            );
-          } else {
-            logError('FormularioOrdem', 'Falha ao salvar offline', { orderServiceId, quizId: resposta.quizId });
-            Alert.alert('Erro', 'Falha ao salvar dados offline.');
-          }
-          return;
-        }
+    if (success) {
+      setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, resposta.quizId]);
+      logQueue('adicionado', `form_${resposta.orderServiceId}_${resposta.quizId}`, 'pendente');
+      logSuccess('FormularioOrdem', 'Dados salvos offline', { orderServiceId, quizId: resposta.quizId });
+      Alert.alert(
+        'Salvo Offline',
+        'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
+        [{ text: 'OK' }]
+      );
+    } else {
+      logError('FormularioOrdem', 'Falha ao salvar offline', { orderServiceId, quizId: resposta.quizId });
+      Alert.alert('Erro', 'Falha ao salvar dados offline.');
+    }
 
-        // Se estiver online, tentar enviar normalmente
-        await submitQuizResponse(
-          resposta.orderServiceId,
-          resposta.quizId,
-          resposta.observacao,
-          resposta.reprovacao,
-          resposta.response,
-          resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
+    return success;
+  };
+
+  const handleSubmit = async (subItemId: number) => {
+    const resposta = prepareResponseData(subItemId);
+    if (!resposta) return;
+
+    logForm('enviando', 'formulario_ordem', { 
+      orderServiceId, 
+      questionId: resposta.quizId, 
+      response: resposta.response,
+      hasImages: resposta.ArquivosUri.length > 0
+    });
+
+    try {
+      // Se estiver offline, salvar localmente
+      if (!isOnline) {
+        await saveResponseOffline(resposta);
+        return;
+      }
+
+      // Se estiver online, tentar enviar normalmente
+      await submitQuizResponse(
+        resposta.orderServiceId,
+        resposta.quizId,
+        resposta.observacao,
+        resposta.reprovacao,
+        resposta.response,
+        resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
+      );
+      
+      setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+      logSuccess('FormularioOrdem', 'Dados enviados online', { orderServiceId, quizId: resposta.quizId });
+      
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('FormularioOrdem', 'Erro ao enviar dados', { orderServiceId, quizId: resposta.quizId, error: errorMessage });
+      
+      // Se falhou online, tentar salvar offline
+      if (isOnline) {
+        logForm('falha_online', 'formulario_ordem', {
+          orderServiceId: resposta.orderServiceId,
+          quizId: resposta.quizId
+        });
+
+        Alert.alert(
+          'Falha na Conexão',
+          'Tentando salvar dados offline...',
+          [{ text: 'OK' }]
         );
-        setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
-        logSuccess('FormularioOrdem', 'Dados enviados online', { orderServiceId, quizId: resposta.quizId });
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
-        logError('FormularioOrdem', 'Erro ao enviar dados', { orderServiceId, quizId: resposta.quizId, error: errorMessage });
-        
-        // Se falhou online, tentar salvar offline
-        if (isOnline) {
-          logForm('falha_online', 'formulario_ordem', {
-            orderServiceId: resposta.orderServiceId,
-            quizId: resposta.quizId
-          });
 
-          Alert.alert(
-            'Falha na Conexão',
-            'Tentando salvar dados offline...',
-            [{ text: 'OK' }]
-          );
-
-          // ✅ SALVAR NO CACHE OFFLINE primeiro
-          await OfflineResponseService.saveResponse({
-            orderServiceId: resposta.orderServiceId,
-            quizId: resposta.quizId,
-            resposta: resposta.response,
-            reprovacao: resposta.reprovacao,
-            observacao: resposta.observacao,
-            imagens: resposta.ArquivosUri
-              .filter((uri): uri is string => typeof uri === 'string')
-              .map(uri => ({ id: Date.now().toString(), uri }))
-          });
-
-          const success = await saveOffline(
-            resposta.orderServiceId,
-            resposta.quizId,
-            resposta.response,
-            resposta.reprovacao,
-            resposta.observacao,
-            resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
-          );
-
-          if (success) {
-            setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
-            logQueue('adicionado', `form_${resposta.orderServiceId}_${resposta.quizId}`, 'pendente');
-            logSuccess('FormularioOrdem', 'Dados salvos offline após falha online', { orderServiceId, quizId: resposta.quizId });
-            Alert.alert(
-              'Salvo Offline',
-              'Dados salvos localmente no cache devido à falha na conexão.',
-              [{ text: 'OK' }]
-            );
-          }
-        }
+        await saveResponseOffline(resposta);
       }
     }
   };

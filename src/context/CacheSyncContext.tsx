@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { logCache, logError, logQueue } from '../utils/logging/logger';
 
 // Estados de sincronização
 export enum CacheSyncState {
@@ -50,21 +51,21 @@ export const CacheSyncProvider: React.FC<{ children: ReactNode }> = ({ children 
   // Sincronizar todos os caches
   const syncAllCaches = useCallback(async () => {
     if (syncState === CacheSyncState.SYNCING) {
-      console.log('⏳ [CacheSync] Sincronização já em andamento');
+      logCache('sincronizacao_andamento', 'cache_sync', { timestamp: Date.now() });
       return;
     }
 
     try {
       setSyncState(CacheSyncState.SYNCING);
       setError(undefined);
-      console.log('🔄 [CacheSync] Iniciando sincronização de todos os caches...');
+      logCache('sincronizacao_iniciada', 'cache_sync', { timestamp: Date.now() });
 
       // Notificar todos os componentes para sincronizar
       const syncPromises = Array.from(syncListeners.values()).map(callback => {
         try {
           return callback();
         } catch (err) {
-          console.error('❌ [CacheSync] Erro ao sincronizar componente:', err);
+          logError('CacheSyncContext', 'Erro ao sincronizar componente', { error: err });
           return Promise.resolve();
         }
       });
@@ -74,11 +75,11 @@ export const CacheSyncProvider: React.FC<{ children: ReactNode }> = ({ children 
       setSyncState(CacheSyncState.SYNCED);
       setLastSyncTime(Date.now());
       setPendingItems(0);
-      console.log('✅ [CacheSync] Sincronização concluída com sucesso');
+      logCache('sincronizacao_concluida', 'cache_sync', { timestamp: Date.now() });
 
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Erro desconhecido';
-      console.error('❌ [CacheSync] Erro na sincronização:', errorMsg);
+      logError('CacheSyncContext', 'Erro na sincronização', { error: errorMsg });
       setSyncState(CacheSyncState.ERROR);
       setError(errorMsg);
     }
@@ -86,7 +87,7 @@ export const CacheSyncProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   // Marcar como pendente
   const markAsPending = useCallback((componentId: string) => {
-    console.log(`📝 [CacheSync] Componente marcado como pendente: ${componentId}`);
+    logCache('componente_pendente', 'cache_sync', { componentId, timestamp: Date.now() });
     setPendingItems(prev => prev + 1);
     
     // Se não estiver sincronizando, marcar como pendente
@@ -97,7 +98,7 @@ export const CacheSyncProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   // Limpar pendente
   const clearPending = useCallback((componentId: string) => {
-    console.log(`✅ [CacheSync] Pendente limpo para componente: ${componentId}`);
+    logCache('pendente_limpo', 'cache_sync', { componentId, timestamp: Date.now() });
     setPendingItems(prev => Math.max(0, prev - 1));
     
     // Se não há mais pendentes, voltar para sincronizado
@@ -108,13 +109,13 @@ export const CacheSyncProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   // Adicionar listener de sincronização
   const addSyncListener = useCallback((componentId: string, callback: () => void) => {
-    console.log(`📡 [CacheSync] Adicionando listener para: ${componentId}`);
+    logCache('listener_adicionado', 'cache_sync', { componentId, timestamp: Date.now() });
     setSyncListeners(prev => new Map(prev).set(componentId, callback));
   }, []);
 
   // Remover listener de sincronização
   const removeSyncListener = useCallback((componentId: string) => {
-    console.log(`📡 [CacheSync] Removendo listener para: ${componentId}`);
+    logCache('listener_removido', 'cache_sync', { componentId, timestamp: Date.now() });
     setSyncListeners(prev => {
       const newMap = new Map(prev);
       newMap.delete(componentId);

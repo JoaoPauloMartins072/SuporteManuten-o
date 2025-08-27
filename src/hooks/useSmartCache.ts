@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { logCache, logError, logWarning } from '../utils/logging/logger';
 
 // Estados de sincronização
 export enum SyncState {
@@ -60,7 +61,7 @@ export function useSmartCache<T>(
       const cached = await AsyncStorage.getItem(cacheKey);
       return cached ? JSON.parse(cached) : null;
     } catch (err) {
-      console.error(`❌ [useSmartCache] Erro ao carregar cache: ${err}`);
+      logError('useSmartCache', 'Erro ao carregar cache', { error: err });
       return null;
     }
   };
@@ -76,9 +77,9 @@ export function useSmartCache<T>(
       };
       
       await AsyncStorage.setItem(cacheKey, JSON.stringify(cacheData));
-      console.log(`💾 [useSmartCache] Cache atualizado: ${config.key}`);
+      logCache('cache_atualizado', config.key, { timestamp: Date.now(), isDirty });
     } catch (err) {
-      console.error(`❌ [useSmartCache] Erro ao salvar cache: ${err}`);
+      logError('useSmartCache', 'Erro ao salvar cache', { error: err, key: config.key });
     }
   };
 
@@ -88,9 +89,9 @@ export function useSmartCache<T>(
       await AsyncStorage.removeItem(cacheKey);
       setCacheData(null);
       setIsDirty(false);
-      console.log(`🗑️ [useSmartCache] Cache limpo: ${config.key}`);
+      logCache('cache_limpo', config.key, { timestamp: Date.now() });
     } catch (err) {
-      console.error(`❌ [useSmartCache] Erro ao limpar cache: ${err}`);
+      logError('useSmartCache', 'Erro ao limpar cache', { error: err, key: config.key });
     }
   }, [cacheKey]);
 
@@ -106,7 +107,7 @@ export function useSmartCache<T>(
         // Tentar carregar do cache primeiro
         const cached = await loadFromCache();
         if (cached && !isExpired(cached)) {
-          console.log(`💾 [useSmartCache] Dados carregados do cache: ${config.key}`);
+          logCache('dados_carregados_cache', config.key, { timestamp: Date.now() });
           setCacheData(cached.data);
           setIsLoading(false);
           return cached.data;
@@ -114,31 +115,31 @@ export function useSmartCache<T>(
       }
 
       // Se não há cache ou expirou, carregar do banco
-      console.log(`🌐 [useSmartCache] Carregando do banco: ${config.key}`);
+      logCache('carregando_banco', config.key, { timestamp: Date.now() });
       const databaseData = await fetchFromDatabase();
       
       // Salvar no cache
-      await saveToCache(databaseData);
+      await saveToCache(databaseData, false);
       setCacheData(databaseData);
       
-      console.log(`✅ [useSmartCache] Dados carregados e salvos no cache: ${config.key}`);
+      logCache('dados_carregados_banco', config.key, { timestamp: Date.now() });
       return databaseData;
 
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Erro desconhecido';
-      console.error(`❌ [useSmartCache] Erro ao carregar dados: ${errorMsg}`);
+      logError('useSmartCache', 'Erro ao carregar dados', { error: errorMsg, key: config.key });
       setError(errorMsg);
       
       // Tentar carregar do cache como fallback
       try {
         const cached = await loadFromCache();
         if (cached) {
-          console.log(`🔄 [useSmartCache] Fallback para cache: ${config.key}`);
+          logCache('fallback_cache', config.key, { timestamp: Date.now() });
           setCacheData(cached.data);
           return cached.data;
         }
       } catch (cacheErr) {
-        console.error(`❌ [useSmartCache] Erro no fallback do cache: ${cacheErr}`);
+        logError('useSmartCache', 'Erro no fallback do cache', { error: cacheErr, key: config.key });
       }
       
       return null;
@@ -149,7 +150,7 @@ export function useSmartCache<T>(
 
   // 2. ATUALIZAR CACHE LOCALMENTE
   const updateCache = useCallback((newData: T) => {
-    console.log(`✏️ [useSmartCache] Atualizando cache local: ${config.key}`);
+    logCache('cache_atualizado_local', config.key, { timestamp: Date.now() });
     setCacheData(newData);
     setIsDirty(true); // Marca como dirty
     
@@ -161,13 +162,13 @@ export function useSmartCache<T>(
   const syncWithDatabase = useCallback(async (force = false) => {
     // Evitar múltiplas sincronizações simultâneas
     if (syncState === SyncState.SYNCING && !force) {
-      console.log(`⏳ [useSmartCache] Sincronização já em andamento: ${config.key}`);
+      logCache('sincronizacao_andamento', config.key, { timestamp: Date.now() });
       return;
     }
 
     try {
       setSyncState(SyncState.SYNCING);
-      console.log(`🔄 [useSmartCache] Iniciando sincronização: ${config.key}`);
+      logCache('sincronizacao_iniciada', config.key, { timestamp: Date.now() });
 
       // Carregar dados mais recentes do banco
       const databaseData = await fetchFromDatabase();
@@ -181,11 +182,11 @@ export function useSmartCache<T>(
       lastSyncTime.current = Date.now();
       
       setSyncState(SyncState.SYNCED);
-      console.log(`✅ [useSmartCache] Sincronização concluída: ${config.key}`);
+      logCache('sincronizacao_concluida', config.key, { timestamp: Date.now() });
 
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Erro desconhecido';
-      console.error(`❌ [useSmartCache] Erro na sincronização: ${errorMsg}`);
+      logError('useSmartCache', 'Erro na sincronização', { error: errorMsg, key: config.key });
       setSyncState(SyncState.ERROR);
       setError(errorMsg);
     }
@@ -194,18 +195,18 @@ export function useSmartCache<T>(
   // 4. SALVAR NO BANCO
   const saveData = useCallback(async (data?: T) => {
     if (!saveToDatabase) {
-      console.warn(`⚠️ [useSmartCache] Função saveToDatabase não fornecida: ${config.key}`);
+      logWarning('useSmartCache', 'Função saveToDatabase não fornecida', { key: config.key });
       return false;
     }
 
     try {
       const dataToSave = data || cacheData;
       if (!dataToSave) {
-        console.warn(`⚠️ [useSmartCache] Nenhum dado para salvar: ${config.key}`);
+        logWarning('useSmartCache', 'Nenhum dado para salvar', { key: config.key });
         return false;
       }
 
-      console.log(`💾 [useSmartCache] Salvando no banco: ${config.key}`);
+      logCache('salvando_banco', config.key, { timestamp: Date.now() });
       await saveToDatabase(dataToSave);
       
       // Marcar como sincronizado
@@ -213,12 +214,12 @@ export function useSmartCache<T>(
       setIsDirty(false); // Marca como sincronizado
       setSyncState(SyncState.SYNCED);
       
-      console.log(`✅ [useSmartCache] Dados salvos no banco: ${config.key}`);
+      logCache('dados_salvos_banco', config.key, { timestamp: Date.now() });
       return true;
 
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Erro desconhecido';
-      console.error(`❌ [useSmartCache] Erro ao salvar no banco: ${errorMsg}`);
+      logError('useSmartCache', 'Erro ao salvar no banco', { error: errorMsg, key: config.key });
       setError(errorMsg);
       return false;
     }
@@ -228,7 +229,7 @@ export function useSmartCache<T>(
 
   useEffect(() => {
     if (!isInitialized.current) {
-      console.log(`🚀 [useSmartCache] Inicializando: ${config.key}`);
+      logCache('inicializando', config.key, { timestamp: Date.now() });
       loadData(false);
       isInitialized.current = true;
     }

@@ -390,12 +390,15 @@ await databaseService.clearAll();
 ### **Debug Avançado:**
 
 ```typescript
-// Habilitar logs detalhados
-console.log('🔍 Debug Info:', {
+// Habilitar logs detalhados usando AppLogger
+import { logForm } from '../utils/logging/logger';
+
+logForm('debug_info', 'offline_system', {
   systemState: offlineSystem.systemState,
   canSync: offlineSystem.canSync,
   hasPendingChanges: offlineSystem.hasPendingChanges,
-  needsSync: offlineSystem.needsSync
+  needsSync: offlineSystem.needsSync,
+  timestamp: Date.now()
 });
 ```
 

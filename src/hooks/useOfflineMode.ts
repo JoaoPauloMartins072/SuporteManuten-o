@@ -35,6 +35,19 @@ export const useOfflineMode = () => {
     }
   }, []);
 
+  // Função para salvar imagens offline
+  const saveImagesOffline = useCallback(async (
+    imagens: string[],
+    orderServiceId: number,
+    quizId: number
+  ) => {
+    if (imagens.length === 0) return;
+    
+    for (const imageUri of imagens) {
+      await offlineImageService.saveImageOffline(imageUri, orderServiceId, quizId);
+    }
+  }, []);
+
   const saveOffline = useCallback(async (
     orderServiceId: number,
     quizId: number,
@@ -55,11 +68,7 @@ export const useOfflineMode = () => {
       });
 
       // Salvar imagens separadamente se houver
-      if (imagens.length > 0) {
-        for (const imageUri of imagens) {
-          await offlineImageService.saveImageOffline(imageUri, orderServiceId, quizId);
-        }
-      }
+      await saveImagesOffline(imagens, orderServiceId, quizId);
 
       // Atualizar status de itens pendentes
       await checkPendingItems();
@@ -81,7 +90,7 @@ export const useOfflineMode = () => {
       });
       throw error;
     }
-  }, [checkPendingItems]);
+  }, [checkPendingItems, saveImagesOffline]);
 
   const syncData = useCallback(async () => {
     try {
@@ -96,24 +105,22 @@ export const useOfflineMode = () => {
     }
   }, [checkPendingItems]);
 
-  useEffect(() => {
-    let isMounted = true;
+  // Função para inicializar o modo offline
+  const initializeOfflineMode = useCallback(async () => {
+    try {
+      await offlineDatabase.initDatabase();
+      await checkNetworkStatus();
+      await checkPendingItems();
+      logCache('inicializado', 'offline_mode', { status: 'sucesso' });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('useOfflineMode', 'Erro ao inicializar modo offline', { error: errorMessage });
+    }
+  }, [checkNetworkStatus, checkPendingItems]);
 
-    const initializeOfflineMode = async () => {
-      try {
-        await offlineDatabase.initDatabase();
-        await checkNetworkStatus();
-        await checkPendingItems();
-        logCache('inicializado', 'offline_mode', { status: 'sucesso' });
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
-        logError('useOfflineMode', 'Erro ao inicializar modo offline', { error: errorMessage });
-      }
-    };
-
-    initializeOfflineMode();
-
-    // Verificar conectividade a cada 30 segundos (reduzido de 5 para 30)
+  // Função para configurar listeners de conectividade
+  const setupConnectivityListeners = useCallback((isMounted: boolean) => {
+    // Verificar conectividade a cada 30 segundos
     const connectivityInterval = setInterval(async () => {
       if (isMounted) {
         await checkNetworkStatus();
@@ -139,12 +146,24 @@ export const useOfflineMode = () => {
       }
     });
 
+    return { connectivityInterval, removeConnectivityListener };
+  }, [isOnline, checkNetworkStatus, syncData]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    // Inicializar modo offline
+    initializeOfflineMode();
+
+    // Configurar listeners
+    const { connectivityInterval, removeConnectivityListener } = setupConnectivityListeners(isMounted);
+
     return () => {
       isMounted = false;
       clearInterval(connectivityInterval);
       removeConnectivityListener();
     };
-  }, []); // Removidas dependências que causavam re-renders
+  }, [initializeOfflineMode, setupConnectivityListeners]);
 
   return {
     isOnline,

@@ -78,6 +78,39 @@ loggingManager.toggleSubCategory('auth', 'token', false);
 const isTokenLoggingActive = loggingManager.isSubCategoryEnabled('auth', 'token');
 ```
 
+### **🆕 AppLogger - Sistema de Logging Profissional**
+
+#### **Uso Direto do AppLogger:**
+```typescript
+import { logForm, logSuccess, logError, logWarning, logCache } from '../utils/logging/logger';
+
+// Logs de formulário
+logForm('form_submitted', 'formulario_ordem', {
+  formId: '123',
+  timestamp: Date.now(),
+  userId: 'user456'
+});
+
+// Logs de sucesso
+logSuccess('FormularioOrdem', 'Formulário enviado com sucesso', {
+  formId: '123',
+  timestamp: Date.now()
+});
+
+// Logs de erro
+logError('FormularioOrdem', 'Erro na validação', {
+  error: error.message,
+  field: 'email',
+  timestamp: Date.now()
+});
+
+// Logs de cache
+logCache('cache_hit', 'smart_cache', {
+  key: 'user_profile',
+  timestamp: Date.now()
+});
+```
+
 #### Ativar/Desativar Módulos Completos
 ```typescript
 // Desativar todos os logs de navegação

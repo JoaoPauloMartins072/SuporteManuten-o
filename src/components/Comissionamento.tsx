@@ -151,13 +151,6 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         itemsCount: resultado.items?.length || 0 
       });
       
-      // Log detalhado dos dados
-      console.log('🔍 [Comissionamento] Dados carregados:', {
-        items: resultado.items,
-        formData: resultado.formData,
-        itemsCount: resultado.items?.length || 0
-      });
-      
       setFormData(resultado.formData || {});
     }
   }, [resultado]);
@@ -208,7 +201,8 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     }
   };
 
-  const handleSectionSubmit = async (sectionId: number) => {
+  // Função para criar respostas da seção
+  const createSectionResponses = (sectionId: number) => {
     const sectionItems = resultado?.items.filter(item => item.idPai === sectionId) || [];
     const sectionResponses: { [key: number]: string } = {};
     
@@ -219,57 +213,84 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       }
     });
 
+    return { sectionItems, sectionResponses };
+  };
+
+  // Função para salvar respostas offline
+  const saveSectionOffline = async (sectionId: number) => {
+    const { sectionResponses } = createSectionResponses(sectionId);
+    
     if (Object.keys(sectionResponses).length === 0) {
       Alert.alert('Aviso', 'Nenhuma resposta para enviar nesta seção.');
-      return;
+      return false;
     }
 
-    logForm('enviando', 'comissionamento_secao', { 
-      orderServiceId, 
-      sectionId, 
-      responsesCount: Object.keys(sectionResponses).length 
+    logForm('salvando_offline', 'comissionamento_secao', {
+      orderServiceId,
+      sectionId
     });
 
     try {
+      // Salvar no cache offline
+      const responsesArray = Object.entries(sectionResponses).map(([quizId, resposta]) => ({
+        orderServiceId,
+        quizId: parseInt(quizId),
+        resposta,
+        reprovacao: false,
+        observacao: `Comissionamento: ${resposta}`,
+        imagens: []
+      }));
+      await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
+      
+      // Salvar no sistema offline para sincronização futura
+      for (const [quizId, resposta] of Object.entries(sectionResponses)) {
+        await saveOffline(
+          orderServiceId,
+          parseInt(quizId),
+          resposta,
+          false,
+          '',
+          []
+        );
+      }
+
+      setSaveStatus(prev => ({ ...prev, [sectionId]: true }));
+      logQueue('adicionado', `comissionamento_${orderServiceId}_${sectionId}`, 'pendente');
+      logSuccess('Comissionamento', 'Dados salvos offline', { orderServiceId, sectionId });
+      
+      Alert.alert(
+        'Salvo Offline',
+        'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
+        [{ text: 'OK' }]
+      );
+      
+      return true;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('Comissionamento', 'Erro ao salvar offline', { orderServiceId, sectionId, error: errorMessage });
+      Alert.alert('Erro', 'Falha ao salvar dados offline.');
+      return false;
+    }
+  };
+
+  const handleSectionSubmit = async (sectionId: number) => {
+    try {
+      const { sectionResponses } = createSectionResponses(sectionId);
+      
+      if (Object.keys(sectionResponses).length === 0) {
+        Alert.alert('Aviso', 'Nenhuma resposta para enviar nesta seção.');
+        return;
+      }
+
+      logForm('enviando', 'comissionamento_secao', { 
+        orderServiceId, 
+        sectionId, 
+        responsesCount: Object.keys(sectionResponses).length 
+      });
+
       // Se estiver offline, salvar localmente
       if (!isOnline) {
-        logForm('salvando_offline', 'comissionamento_secao', {
-          orderServiceId,
-          sectionId
-        });
-
-        // Salvar no cache offline
-        const responsesArray = Object.entries(sectionResponses).map(([quizId, resposta]) => ({
-          orderServiceId,
-          quizId: parseInt(quizId),
-          resposta,
-          reprovacao: false,
-          observacao: `Comissionamento: ${resposta}`,
-          imagens: []
-        }));
-        await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
-        
-        // Salvar no sistema offline para sincronização futura
-        for (const [quizId, resposta] of Object.entries(sectionResponses)) {
-          await saveOffline(
-            orderServiceId,
-            parseInt(quizId),
-            resposta,
-            false,
-            '',
-            []
-          );
-        }
-
-        setSaveStatus(prev => ({ ...prev, [sectionId]: true }));
-        logQueue('adicionado', `comissionamento_${orderServiceId}_${sectionId}`, 'pendente');
-        logSuccess('Comissionamento', 'Dados salvos offline', { orderServiceId, sectionId });
-        
-        Alert.alert(
-          'Salvo Offline',
-          'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
-          [{ text: 'OK' }]
-        );
+        await saveSectionOffline(sectionId);
         return;
       }
 
@@ -295,43 +316,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           [{ text: 'OK' }]
         );
 
-        try {
-          // Salvar no cache offline
-          const responsesArray = Object.entries(sectionResponses).map(([quizId, resposta]) => ({
-            orderServiceId,
-            quizId: parseInt(quizId),
-            resposta,
-            reprovacao: false,
-            observacao: `Comissionamento: ${resposta}`,
-            imagens: []
-          }));
-          await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
-          
-          // Salvar no sistema offline
-          for (const [quizId, resposta] of Object.entries(sectionResponses)) {
-            await saveOffline(
-              orderServiceId,
-              parseInt(quizId),
-              resposta,
-              false,
-              '',
-              []
-            );
-          }
-
-          setSaveStatus(prev => ({ ...prev, [sectionId]: true }));
-          logQueue('adicionado', `comissionamento_${orderServiceId}_${sectionId}`, 'pendente');
-          logSuccess('Comissionamento', 'Dados salvos offline após falha online', { orderServiceId, sectionId });
-          
-          Alert.alert(
-            'Salvo Offline',
-            'Dados salvos localmente no cache devido à falha na conexão.',
-            [{ text: 'OK' }]
-          );
-        } catch (offlineError) {
-          logError('Comissionamento', 'Falha ao salvar offline', { orderServiceId, sectionId, error: offlineError });
-          Alert.alert('Erro', 'Falha ao salvar dados offline.');
-        }
+        await saveSectionOffline(sectionId);
       }
     }
   };

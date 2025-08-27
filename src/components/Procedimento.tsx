@@ -195,21 +195,85 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     };
   }, [orderServiceId]); // Removidas dependências que causavam loops
 
+  // Função para criar respostas da seção
+  const createSectionResponses = (parentId: number) => {
+    if (!resultado) return [];
+    
+    return resultado.items
+      .filter((item) => item.idPai === parentId)
+      .map((item) => {
+        const formItem = formData[item.id];
+        return {
+          quizReportId: item.id,
+          observacao: formItem?.comentario || '',
+          imagens: formItem?.imagens || [],
+        };
+      });
+  };
+
+  // Função para salvar respostas offline
+  const saveSectionOffline = async (parentId: number) => {
+    const respostas = createSectionResponses(parentId);
+    
+    if (respostas.length === 0) {
+      Alert.alert('Aviso', 'Nenhuma resposta para enviar nesta seção.');
+      return false;
+    }
+
+    logForm('salvando_offline', 'procedimento_secao', {
+      orderServiceId,
+      parentId
+    });
+
+    try {
+      // Salvar no cache offline
+      const responsesArray = respostas.map(resposta => ({
+        orderServiceId,
+        quizId: resposta.quizReportId,
+        resposta: 'N/OK',
+        reprovacao: false,
+        observacao: resposta.observacao,
+        imagens: resposta.imagens.map(id => ({ id: String(id), uri: '' }))
+      }));
+      await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
+
+      // Salvar no sistema offline para sincronização futura
+      for (const resposta of respostas) {
+        await saveOffline(
+          orderServiceId,
+          resposta.quizReportId,
+          'N/OK',
+          false,
+          resposta.observacao,
+          []
+        );
+      }
+
+      setSubmittedItems((prev) => [...prev, parentId]);
+      logQueue('adicionado', `procedimento_${orderServiceId}_${parentId}`, 'pendente');
+      logSuccess('Procedimento', 'Dados salvos offline', { orderServiceId, parentId });
+      
+      Alert.alert(
+        'Salvo Offline',
+        'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
+        [{ text: 'OK' }]
+      );
+      
+      return true;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('Procedimento', 'Erro ao salvar offline', { orderServiceId, parentId, error: errorMessage });
+      Alert.alert('Erro', 'Falha ao salvar dados offline.');
+      return false;
+    }
+  };
+
   const handleSectionSubmit = async (parentId: number) => {
     if (!resultado) return;
 
     try {
-      const respostas = resultado.items
-        .filter((item) => item.idPai === parentId)
-        .map((item) => {
-          const formItem = formData[item.id];
-          return {
-            quizReportId: item.id,
-            observacao: formItem?.comentario || '',
-            imagens: formItem?.imagens || [],
-          };
-        });
-
+      const respostas = createSectionResponses(parentId);
+      
       if (respostas.length === 0) {
         Alert.alert('Aviso', 'Nenhuma resposta para enviar nesta seção.');
         return;
@@ -223,43 +287,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
       // Se estiver offline, salvar localmente
       if (!isOnline) {
-        logForm('salvando_offline', 'procedimento_secao', {
-          orderServiceId,
-          parentId
-        });
-
-        // Salvar no cache offline
-        const responsesArray = respostas.map(resposta => ({
-          orderServiceId,
-          quizId: resposta.quizReportId,
-          resposta: 'N/OK',
-          reprovacao: false,
-          observacao: resposta.observacao,
-          imagens: resposta.imagens.map(id => ({ id: String(id), uri: '' }))
-        }));
-        await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
-
-        // Salvar no sistema offline para sincronização futura
-        for (const resposta of respostas) {
-          await saveOffline(
-            orderServiceId,
-            resposta.quizReportId,
-            'N/OK',
-            false,
-            resposta.observacao,
-            []
-          );
-        }
-
-        setSubmittedItems((prev) => [...prev, parentId]);
-        logQueue('adicionado', `procedimento_${orderServiceId}_${parentId}`, 'pendente');
-        logSuccess('Procedimento', 'Dados salvos offline', { orderServiceId, parentId });
-        
-        Alert.alert(
-          'Salvo Offline',
-          'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
-          [{ text: 'OK' }]
-        );
+        await saveSectionOffline(parentId);
         return;
       }
 
@@ -285,55 +313,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
           [{ text: 'OK' }]
         );
 
-        try {
-          // Recriar respostas para o modo offline
-          const respostas = resultado.items
-            .filter((item) => item.idPai === parentId)
-            .map((item) => {
-              const formItem = formData[item.id];
-              return {
-                quizReportId: item.id,
-                observacao: formItem?.comentario || '',
-                imagens: formItem?.imagens || [],
-              };
-            });
-
-          // Salvar no cache offline
-          const responsesArray = respostas.map(resposta => ({
-            orderServiceId,
-            quizId: resposta.quizReportId,
-            resposta: 'N/OK',
-            reprovacao: false,
-            observacao: resposta.observacao,
-            imagens: resposta.imagens.map(id => ({ id: String(id), uri: '' }))
-          }));
-          await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
-
-          // Salvar no sistema offline
-          for (const resposta of respostas) {
-            await saveOffline(
-              orderServiceId,
-              resposta.quizReportId,
-              'N/OK',
-              false,
-              resposta.observacao,
-              []
-            );
-          }
-
-          setSubmittedItems((prev) => [...prev, parentId]);
-          logQueue('adicionado', `procedimento_${orderServiceId}_${parentId}`, 'pendente');
-          logSuccess('Procedimento', 'Dados salvos offline após falha online', { orderServiceId, parentId });
-          
-          Alert.alert(
-            'Salvo Offline',
-            'Dados salvos localmente no cache devido à falha na conexão.',
-            [{ text: 'OK' }]
-          );
-        } catch (offlineError) {
-          logError('Procedimento', 'Falha ao salvar offline', { orderServiceId, parentId, error: offlineError });
-          Alert.alert('Erro', 'Falha ao salvar dados offline.');
-        }
+        await saveSectionOffline(parentId);
       }
     }
   };

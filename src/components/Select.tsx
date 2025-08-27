@@ -31,6 +31,20 @@ const Select: React.FC<SelectProps> = ({
 
   const selectedOption = options.find(option => option.value === value);
 
+  // Estilos para o select web
+  const webSelectStyles = {
+    width: '100%',
+    padding: '12px 16px',
+    border: '1px solid #ddd',
+    borderRadius: '8px',
+    fontSize: '16px',
+    backgroundColor: disabled ? '#f5f5f5' : '#fff',
+    color: disabled ? '#999' : '#333',
+    minHeight: '48px',
+    boxSizing: 'border-box' as const,
+    cursor: disabled ? 'not-allowed' : 'pointer',
+  };
+
   const handleSelect = (selectedValue: string | number) => {
     onChange(selectedValue);
     setShowOptions(false);
@@ -56,18 +70,7 @@ const Select: React.FC<SelectProps> = ({
           value={value || ''}
           onChange={(e) => onChange(e.target.value || null)}
           disabled={disabled}
-          style={{
-            width: '100%',
-            padding: '12px 16px',
-            border: '1px solid #ddd',
-            borderRadius: '8px',
-            fontSize: '16px',
-            backgroundColor: disabled ? '#f5f5f5' : '#fff',
-            color: disabled ? '#999' : '#333',
-            minHeight: '48px',
-            boxSizing: 'border-box',
-            cursor: disabled ? 'not-allowed' : 'pointer',
-          }}
+          style={webSelectStyles}
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
