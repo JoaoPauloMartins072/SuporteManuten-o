@@ -83,10 +83,12 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
 
   // Funções para o header
   const getStatusText = () => {
+    const isMobile = Platform.OS === 'ios' || Platform.OS === 'android';
+    
     if (isOnline) {
-      return 'Online';
+      return isMobile ? 'On' : 'Online';
     }
-    return 'Offline';
+    return isMobile ? 'Off' : 'Offline';
   };
 
   const getStatusColor = () => {
