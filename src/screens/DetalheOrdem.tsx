@@ -50,12 +50,34 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
   // Estado para controlar se o card está minimizado
   const [isCardMinimized, setIsCardMinimized] = useState(false);
 
-  // Log para debug - removido hasPendingItems
-  console.log('[DetalheOrdem] useOfflineMode values:', { isOnline });
+  // Estado para controlar altura dinâmica da área de formulários
+  const [formAreaHeight, setFormAreaHeight] = useState('calc(100vh - 250px)');
 
   // Hook para responsividade do header
   const [screenWidth, setScreenWidth] = useState(Dimensions.get('window').width);
 
+  // Função para calcular altura baseada no estado do card
+  const calculateFormAreaHeight = useCallback(() => {
+    if (Platform.OS === 'web') {
+      // Altura base: 100vh - header - tabs - margens
+      const baseHeight = 100;
+      const tabsHeight = 60;
+      const margins = 20;
+      
+      // Altura do card varia conforme estado
+      const cardHeight = isCardMinimized ? 80 : 200;
+      
+      const newHeight = `calc(100vh - ${baseHeight + tabsHeight + margins + cardHeight}px)`;
+      setFormAreaHeight(newHeight);
+    }
+  }, [isCardMinimized]);
+
+  // Efeito para recalcular altura quando o card muda
+  useEffect(() => {
+    calculateFormAreaHeight();
+  }, [isCardMinimized, calculateFormAreaHeight]);
+
+  // Hook para responsividade do header
   useEffect(() => {
     const subscription = Dimensions.addEventListener('change', ({ window }) => {
       setScreenWidth(window.width);
@@ -63,6 +85,9 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
 
     return () => subscription?.remove();
   }, []);
+
+  // Log para debug - removido hasPendingItems
+  console.log('[DetalheOrdem] useOfflineMode values:', { isOnline });
 
   // Carregar detalhes da OS
   useEffect(() => {
@@ -352,14 +377,17 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
 
       {/* Área de conteúdo scrollável - SOLUÇÃO ROBUSTA COM FALLBACK */}
       {isWeb ? (
-        // Para web: usar div com scroll nativo
+        // Para web: usar div com scroll nativo e altura dinâmica
         <div 
           style={{
             backgroundColor: '#fff',
             overflow: 'auto',
-            height: 'calc(100vh - 250px)',
+            height: formAreaHeight, // Usar altura dinâmica
+            minHeight: '400px', // Altura mínima para garantir funcionalidade
             padding: '16px',
-            paddingBottom: '32px'
+            paddingBottom: '32px',
+            position: 'relative',
+            boxSizing: 'border-box'
           }}
         >
           {renderTabContent()}
