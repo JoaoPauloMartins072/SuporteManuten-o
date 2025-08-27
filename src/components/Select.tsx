@@ -69,7 +69,6 @@ const Select: React.FC<SelectProps> = ({
             cursor: disabled ? 'not-allowed' : 'pointer',
           }}
         >
-          <option value="">{placeholder}</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}

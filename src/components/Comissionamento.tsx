@@ -44,11 +44,25 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       
       try {
         // Carrega os dados das perguntas
+        logForm('buscando_quiz', 'comissionamento', { orderServiceId });
         const quizData = await fetchQuizImages();
         const items = quizData.items || [];
+        
+        logForm('quiz_carregado', 'comissionamento', { 
+          orderServiceId, 
+          itemsCount: items.length,
+          items: items.map(item => ({ id: item.id, idPai: item.idPai, pergunta: item.pergunta }))
+        });
 
         // Carrega as respostas do backend
+        logForm('buscando_respostas', 'comissionamento', { orderServiceId });
         const savedResponses = await fetchComissionamentoResponses(orderServiceId);
+        
+        logForm('respostas_carregadas', 'comissionamento', { 
+          orderServiceId, 
+          responsesCount: savedResponses ? Object.keys(savedResponses).length : 0,
+          responses: savedResponses
+        });
 
         // Salvar no cache offline automaticamente
         logCache('salvando', 'comissionamento_respostas', { 
@@ -136,6 +150,14 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         orderServiceId, 
         itemsCount: resultado.items?.length || 0 
       });
+      
+      // Log detalhado dos dados
+      console.log('🔍 [Comissionamento] Dados carregados:', {
+        items: resultado.items,
+        formData: resultado.formData,
+        itemsCount: resultado.items?.length || 0
+      });
+      
       setFormData(resultado.formData || {});
     }
   }, [resultado]);
@@ -322,14 +344,17 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
 
   return (
     <View style={styles.container}>
-      {/* Picker para Documentações */}
+      {/* Card unificado para Documentações e S-Net */}
       <View style={styles.itemContainer}>
+        {/* Título Documentações */}
         <View style={styles.titleContainer}>
           <Text style={styles.title}>{resultado.items.find(item => item.id === 1)?.pergunta}</Text>
           <TouchableOpacity onPress={() => handleSectionSubmit(1)}>
-          <Icon name="save" size={20} color={saveStatus[1] ? colors.success : colors.secondary} />
+            <Icon name="save" size={20} color={saveStatus[1] ? colors.success : colors.secondary} />
           </TouchableOpacity>
         </View>
+        
+        {/* Perguntas de Documentações */}
         {resultado.items.filter(item => item.idPai === 1).map((item) => (
           <View key={item.id}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
@@ -345,16 +370,19 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
             />
           </View>
         ))}
-      </View>
 
-      {/* Picker para S-Net */}
-      <View style={styles.itemContainer}>
+        {/* Separador visual entre as seções */}
+        <View style={styles.sectionDivider} />
+
+        {/* Título S-Net */}
         <View style={styles.titleContainer}>
           <Text style={styles.title}>{resultado.items.find(item => item.id === 6)?.pergunta}</Text>
           <TouchableOpacity onPress={() => handleSectionSubmit(6)}>
             <Icon name="save" size={20} color={saveStatus[6] ? colors.success : colors.secondary} />
           </TouchableOpacity>
         </View>
+        
+        {/* Perguntas de S-Net */}
         {resultado.items.filter(item => item.idPai === 6).map((item) => (
           <View key={item.id}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
@@ -370,6 +398,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
             />
           </View>
         ))}
+        
         <View style={styles.submitButtonContainer}>
           <TouchableOpacity
             style={styles.submitButton}
@@ -453,6 +482,12 @@ const styles = StyleSheet.create({
   enviadoText: {
     color: '#4caf50',
     fontWeight: 'bold',
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: '#e0e0e0',
+    marginVertical: 20,
+    marginHorizontal: 5,
   },
 });
 
