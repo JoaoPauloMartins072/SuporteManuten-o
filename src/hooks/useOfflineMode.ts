@@ -10,7 +10,6 @@ import { logNetwork, logCache, logQueue, logError } from '../utils/logging/logge
 
 export const useOfflineMode = () => {
   const [isOnline, setIsOnline] = useState<boolean>(true);
-  const [hasPendingItems, setHasPendingItems] = useState<boolean>(false);
 
   const checkNetworkStatus = useCallback(async () => {
     try {
@@ -28,12 +27,10 @@ export const useOfflineMode = () => {
   const checkPendingItems = useCallback(async () => {
     try {
       const hasData = await offlineDatabase.hasOfflineData();
-      setHasPendingItems(hasData);
       return hasData;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('useOfflineMode', 'Erro ao verificar itens pendentes', { error: errorMessage });
-      setHasPendingItems(false);
       return false;
     }
   }, []);
@@ -151,7 +148,6 @@ export const useOfflineMode = () => {
 
   return {
     isOnline,
-    hasPendingItems,
     saveOffline,
     syncData,
     checkNetworkStatus,

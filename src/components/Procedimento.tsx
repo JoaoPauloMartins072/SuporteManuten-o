@@ -6,259 +6,337 @@ import { colors } from '../../assets/theme';
 import ImageUploader from './ImageUploader';
 import { ProcedimentoProps, QuizImageItem, PerguntaImagem } from '../types/interfaces/ProcedimentoInterfaces';
 import { Response } from '../types/interfaces/ResponseInterface';
-
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { fetchQuizImages, fetchQuizImageUrl } from '../services/quizService';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import OfflineResponseService from '../services/offlineResponseService';
+import { useSmartCache } from '../hooks/useSmartCache';
+import { useCacheSync } from '../context/CacheSyncContext';
+import { logForm, logCache, logQueue, logError, logSuccess } from '../utils/logging/logger';
+
+// Interface para dados do cache
+interface ProcedimentoData {
+  items: QuizImageItem[];
+  formData: Record<number, { comentario?: string; imagens?: string[] }>;
+  perguntaImagens: PerguntaImagem[];
+}
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
-    const [quizItems, setQuizItems] = useState<QuizImageItem[]>([]);
-    const [formData, setFormData] = useState<Record<number, { comentario?: string; imagens?: string[] }>>({});
-    const [loading, setLoading] = useState(true);
-    const [submittedItems, setSubmittedItems] = useState<number[]>([]);
-    const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
-    
-    // Hook para modo offline
-    const { saveOffline, isOnline, hasPendingItems } = useOfflineMode();
+  // Sistema de cache inteligente
+  const {
+    data: resultado,
+    isLoading: loading,
+    error,
+    syncState,
+    loadData,
+    updateCache,
+    syncWithDatabase,
+    saveData,
+    refresh
+  } = useSmartCache<ProcedimentoData>(
+    {
+      key: `procedimento_${orderServiceId}`,
+      version: '1.0.0',
+      ttl: 300000, // 5 minutos
+      autoSync: false // Sincronização manual
+    },
+    // Função para buscar do banco
+    async () => {
+      logForm('carregando', 'procedimento', { orderServiceId });
+      
+      try {
+        // Carrega os dados das perguntas
+        const data = await fetchQuizImages();
+        const items = data.items || [];
 
-    useEffect(() => {
-        const loadQuizData = async () => {
+        // Buscar respostas previamente enviadas
+        const responses: Response[] = await fetchQuizResponsesProcedimento(orderServiceId);
+
+        // Salvar no cache offline automaticamente
+        logCache('salvando', 'procedimento_respostas', { 
+          orderServiceId, 
+          responsesCount: responses.length 
+        });
+        await OfflineResponseService.saveResponses(orderServiceId, responses);
+
+        // Formatar respostas
+        const formData = responses.reduce<Record<number, { comentario?: string; imagens?: string[] }>>(
+          (acc, response: Response) => {
+            acc[response.quizReportId] = {
+              comentario: response.observacao || undefined,
+              imagens: response.imagens?.map((img) => String(img.id)) || [],
+            };
+            return acc;
+          },
+          {}
+        );
+
+        // Pré-carregar URLs das imagens
+        const fetchImagePromises: Promise<PerguntaImagem>[] = responses.flatMap((response: Response) =>
+          response.imagens?.map(async (image) => {
             try {
-                console.log("Carregando itens do quiz...");
-                const data = await fetchQuizImages();
-                console.log("Itens do quiz carregados:", data);
-                setQuizItems(data.items);
-
-                // Buscar respostas previamente enviadas
-                console.log("Buscando respostas previamente enviadas...");
-                const responses: Response[] = await fetchQuizResponsesProcedimento(orderServiceId);
-                console.log("Respostas recebidas da API:", responses);
-
-                // ✅ SALVAR NO CACHE OFFLINE automaticamente
-                console.log("💾 [Procedimento] Salvando respostas no cache offline...", {
-                    responsesCount: responses.length,
-                    sampleResponse: responses[0]
-                });
-                await OfflineResponseService.saveResponses(orderServiceId, responses);
-                console.log("✅ [Procedimento] Respostas salvas no cache offline com sucesso!");
-
-                if (responses) {
-                    const formattedResponses = responses.reduce<Record<number, { comentario?: string; imagens?: string[] }>>(
-                        (acc, response: Response) => {
-                            console.log("Processando resposta no reduce:", response);
-                            acc[response.quizReportId] = {
-                                comentario: response.observacao || undefined,
-                                imagens: response.imagens?.map((img) => String(img.id)) || [],
-                            };
-                            return acc;
-                        },
-                        {}
-                    );
-                    
-                    console.log("Respostas formatadas:", formattedResponses);
-                    setFormData(formattedResponses);
-
-                    // Pré-carregar URLs das imagens
-                    console.log("Pré-carregando URLs das imagens...");
-                    const fetchImagePromises: Promise<PerguntaImagem>[] = responses.flatMap((response: Response) =>
-                        response.imagens?.map(async (image) => {
-                            try {
-                                console.log(`Buscando URL para a imagem ID: ${image.id}`);
-                                const imagemUri = await fetchQuizImageUrl(String(image.id));
-                                return { idPergunta: response.quizReportId, imagemUri };
-                            } catch (error) {
-                                console.error(`Erro ao carregar URL da imagem ${image.id}:`, error);
-                                return { idPergunta: response.quizReportId, imagemUri: '' };
-                            }
-                        }) || []
-                    );
-
-                    const perguntasImagensQuiz = await Promise.all(fetchImagePromises);
-                    console.log("URLs das imagens carregadas:", perguntasImagensQuiz);
-                    setPerguntaImagens(perguntasImagensQuiz);
-                }
+              const imagemUri = await fetchQuizImageUrl(String(image.id));
+              return { idPergunta: response.quizReportId, imagemUri };
             } catch (error) {
-                console.log('❌ [Procedimento] Erro online, tentando carregar do cache offline...', {
-                    error: error instanceof Error ? error.message : 'Unknown error',
-                    orderServiceId,
-                    timestamp: new Date().toISOString()
-                });
-
-                // ✅ SE FALHAR ONLINE, CARREGA DO CACHE OFFLINE
-                console.log('📱 [Procedimento] Verificando cache offline...');
-                const cachedResponses = await OfflineResponseService.getResponses(orderServiceId);
-                
-                if (cachedResponses) {
-                    console.log('📱 [Procedimento] Respostas encontradas no cache offline:', {
-                        orderServiceId,
-                        responsesCount: cachedResponses.length,
-                        timestamp: new Date().toISOString()
-                    });
-                    
-                    // Converter formato do cache para o formato esperado
-                    const formattedResponses = cachedResponses.reduce<Record<number, { comentario?: string; imagens?: string[] }>>(
-                        (acc, response) => {
-                            // ✅ CORREÇÃO: Usar quizId correto e mapear observacao
-                            acc[response.quizId] = {
-                                comentario: response.observacao || '',
-                                imagens: response.imagens?.map((img) => String(img.uri)) || [],
-                            };
-                            console.log(`📱 [Procedimento] Mapeando resposta ${response.quizId}:`, {
-                                comentario: response.observacao,
-                                imagens: response.imagens?.length || 0
-                            });
-                            return acc;
-                        },
-                        {}
-                    );
-                    
-                    console.log('📱 [Procedimento] Respostas formatadas do cache:', formattedResponses);
-                    setFormData(formattedResponses);
-                } else {
-                    console.log('❌ [Procedimento] Nenhuma resposta encontrada no cache offline');
-                }
-            } finally {
-                setLoading(false);
+              const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+              logError('Procedimento', `Erro ao carregar imagem ${image.id}`, { error: errorMessage });
+              return { idPergunta: response.quizReportId, imagemUri: '' };
             }
+          }) || []
+        );
+
+        const perguntaImagens = await Promise.all(fetchImagePromises);
+
+        logForm('carregado', 'procedimento', { 
+          orderServiceId, 
+          questionsCount: items.length,
+          responsesCount: responses.length,
+          imagesCount: perguntaImagens.length
+        });
+
+        return {
+          items,
+          formData,
+          perguntaImagens
         };
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+        logError('Procedimento', 'Erro ao carregar dados online', { orderServiceId, error: errorMessage });
 
-        loadQuizData();
-    }, [orderServiceId]);
+        // Se falhar online, carrega do cache offline
+        logCache('carregando_offline', 'procedimento', { orderServiceId });
+        const cachedResponses = await OfflineResponseService.getResponses(orderServiceId);
+        
+        if (cachedResponses) {
+          logCache('encontrado_offline', 'procedimento', { 
+            orderServiceId, 
+            responsesCount: cachedResponses.length 
+          });
+          
+          // Converter formato do cache
+          const formData = cachedResponses.reduce<Record<number, { comentario?: string; imagens?: string[] }>>(
+            (acc, response) => {
+              acc[response.quizId] = {
+                comentario: response.observacao || undefined,
+                imagens: response.imagens?.map((img) => String(img.id)) || [],
+              };
+              return acc;
+            },
+            {}
+          );
 
-    const handleSectionSubmit = async (parentId: number) => {
-        try {
-            console.log("ID do Pai:", parentId);
-            console.log("Imagens associadas antes do envio:", perguntaImagens);
+          // Buscar dados do quiz do cache offline
+          const data = await fetchQuizImages();
+          const items = data.items || [];
 
-            const respostas = quizItems
-                .filter((item) => item.idPai === parentId)
-                .map((item) => {
-                    const imagensAssociadas = perguntaImagens.filter((p) => p.idPergunta === item.id);
-                    const imagensUri = imagensAssociadas.map((p) => p.imagemUri);
-
-                    console.log(`Item ${item.id} - Imagens associadas para envio:`, imagensUri);
-
-                    return {
-                        orderServiceId: orderServiceId,
-                        quizReportId: item.id,
-                        observacao: formData[item.id]?.comentario || null,
-                        arquivos: imagensUri,
-                    };
-                });
-
-            console.log("Respostas formatadas para envio:", respostas);
-
-            // Se estiver offline, salvar localmente
-            if (!isOnline) {
-                console.log('📱 [Procedimento] Modo offline detectado, salvando no cache...', {
-                    orderServiceId,
-                    parentId,
-                    timestamp: new Date().toISOString()
-                });
-
-                // ✅ SALVAR CADA RESPOSTA NO CACHE OFFLINE
-                for (const resposta of respostas) {
-                    await OfflineResponseService.saveResponse({
-                        orderServiceId: resposta.orderServiceId,
-                        quizId: resposta.quizReportId,
-                        resposta: 'N/OK', // Procedimento não tem select, apenas comentário
-                        reprovacao: false,
-                        observacao: resposta.observacao || '',
-                        imagens: resposta.arquivos
-                            .filter((uri): uri is string => typeof uri === 'string')
-                            .map(uri => ({ id: Date.now().toString(), uri }))
-                    });
-                }
-
-                // ✅ SALVAR NO SISTEMA OFFLINE também (para sincronização futura)
-                const success = await saveOffline(
-                    orderServiceId,
-                    parentId, // Usar parentId como quizId para agrupamento
-                    'N/OK',
-                    false,
-                    `Procedimento: ${respostas.length} itens`,
-                    respostas.flatMap(r => r.arquivos).filter((uri): uri is string => typeof uri === 'string')
-                );
-
-                if (success) {
-                    setSubmittedItems((prev) => [...prev, parentId]);
-                    Alert.alert(
-                        'Salvo Offline',
-                        'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
-                        [{ text: 'OK' }]
-                    );
-                } else {
-                    Alert.alert('Erro', 'Falha ao salvar dados offline.');
-                }
-                return;
-            }
-
-            // Se estiver online, tentar enviar normalmente
-            await enviarRespostasQuiz(orderServiceId, respostas);
-            setSubmittedItems((prev) => [...prev, parentId]);
-        } catch (error) {
-            console.error("Erro ao enviar respostas:", error);
-            
-            // Se falhou online, tentar salvar offline
-            if (isOnline) {
-                console.log('⚠️ [Procedimento] Falha online, salvando no cache offline...', {
-                    orderServiceId,
-                    parentId,
-                    timestamp: new Date().toISOString()
-                });
-
-                Alert.alert(
-                    'Falha na Conexão',
-                    'Tentando salvar dados offline...',
-                    [{ text: 'OK' }]
-                );
-
-                // ✅ SALVAR NO CACHE OFFLINE
-                const respostas = quizItems
-                    .filter((item) => item.idPai === parentId)
-                    .map((item) => ({
-                        orderServiceId: orderServiceId,
-                        quizReportId: item.id,
-                        observacao: formData[item.id]?.comentario || null,
-                        arquivos: perguntaImagens
-                            .filter((p) => p.idPergunta === item.id)
-                            .map((p) => p.imagemUri),
-                    }));
-
-                for (const resposta of respostas) {
-                    await OfflineResponseService.saveResponse({
-                        orderServiceId: resposta.orderServiceId,
-                        quizId: resposta.quizReportId,
-                        resposta: 'N/OK',
-                        reprovacao: false,
-                        observacao: resposta.observacao || '',
-                        imagens: resposta.arquivos
-                            .filter((uri): uri is string => typeof uri === 'string')
-                            .map(uri => ({ id: Date.now().toString(), uri }))
-                    });
-                }
-
-                const success = await saveOffline(
-                    orderServiceId,
-                    parentId,
-                    'N/OK',
-                    false,
-                    `Procedimento: ${respostas.length} itens`,
-                    respostas.flatMap(r => r.arquivos).filter((uri): uri is string => typeof uri === 'string')
-                );
-
-                if (success) {
-                    setSubmittedItems((prev) => [...prev, parentId]);
-                    Alert.alert(
-                        'Salvo Offline',
-                        'Dados salvos localmente no cache devido à falha na conexão.',
-                        [{ text: 'OK' }]
-                    );
-                }
-            }
+          return {
+            items,
+            formData,
+            perguntaImagens: []
+          };
+        } else {
+          logCache('nada_encontrado', 'procedimento', { orderServiceId });
+          return {
+            items: [],
+            formData: {},
+            perguntaImagens: []
+          };
         }
+      }
+    }
+  );
+
+  // Estados locais para formulário
+  const [formData, setFormData] = useState<Record<number, { comentario?: string; imagens?: string[] }>>({});
+  const [submittedItems, setSubmittedItems] = useState<number[]>([]);
+  const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
+  
+  // Hook para modo offline
+  const { saveOffline, isOnline } = useOfflineMode();
+  
+  // Hook para sincronização de cache
+  const { addSyncListener, removeSyncListener, markAsPending } = useCacheSync();
+
+  // Sincronizar dados do cache quando carregados
+  useEffect(() => {
+    if (resultado) {
+      logCache('dados_sincronizados', 'procedimento', { 
+        orderServiceId, 
+        itemsCount: resultado.items?.length || 0 
+      });
+      setFormData(resultado.formData || {});
+      setPerguntaImagens(resultado.perguntaImagens || []);
+    }
+  }, [resultado]);
+
+  // Adicionar listener de sincronização
+  useEffect(() => {
+    const componentId = `Procedimento_${orderServiceId}`;
+    
+    // Função de sincronização que será chamada pelo header
+    const syncCallback = async () => {
+      logForm('sincronização', 'procedimento', { orderServiceId, trigger: 'header' });
+      try {
+        // Atualizar cache com dados do banco
+        await refresh();
+        logForm('sincronizado', 'procedimento', { orderServiceId });
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+        logError('Procedimento', 'Erro na sincronização', { orderServiceId, error: errorMessage });
+      }
     };
+
+    // Registrar listener
+    addSyncListener(componentId, syncCallback);
+
+    // Cleanup: remover listener quando componente for desmontado
+    return () => {
+      removeSyncListener(componentId);
+    };
+  }, [orderServiceId]); // Removidas dependências que causavam loops
+
+  const handleSectionSubmit = async (parentId: number) => {
+    if (!resultado) return;
+
+    try {
+      const respostas = resultado.items
+        .filter((item) => item.idPai === parentId)
+        .map((item) => {
+          const formItem = formData[item.id];
+          return {
+            quizReportId: item.id,
+            observacao: formItem?.comentario || '',
+            imagens: formItem?.imagens || [],
+          };
+        });
+
+      if (respostas.length === 0) {
+        Alert.alert('Aviso', 'Nenhuma resposta para enviar nesta seção.');
+        return;
+      }
+
+      logForm('enviando', 'procedimento_secao', { 
+        orderServiceId, 
+        parentId, 
+        responsesCount: respostas.length 
+      });
+
+      // Se estiver offline, salvar localmente
+      if (!isOnline) {
+        logForm('salvando_offline', 'procedimento_secao', {
+          orderServiceId,
+          parentId
+        });
+
+        // Salvar no cache offline
+        const responsesArray = respostas.map(resposta => ({
+          orderServiceId,
+          quizId: resposta.quizReportId,
+          resposta: 'N/OK',
+          reprovacao: false,
+          observacao: resposta.observacao,
+          imagens: resposta.imagens.map(id => ({ id: String(id), uri: '' }))
+        }));
+        await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
+
+        // Salvar no sistema offline para sincronização futura
+        for (const resposta of respostas) {
+          await saveOffline(
+            orderServiceId,
+            resposta.quizReportId,
+            'N/OK',
+            false,
+            resposta.observacao,
+            []
+          );
+        }
+
+        setSubmittedItems((prev) => [...prev, parentId]);
+        logQueue('adicionado', `procedimento_${orderServiceId}_${parentId}`, 'pendente');
+        logSuccess('Procedimento', 'Dados salvos offline', { orderServiceId, parentId });
+        
+        Alert.alert(
+          'Salvo Offline',
+          'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
+      // Se estiver online, tentar enviar normalmente
+      await enviarRespostasQuiz(orderServiceId, respostas);
+      setSubmittedItems((prev) => [...prev, parentId]);
+      logSuccess('Procedimento', 'Dados enviados online', { orderServiceId, parentId });
+      
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('Procedimento', 'Erro ao enviar dados', { orderServiceId, parentId, error: errorMessage });
+      
+      // Se falhou online, tentar salvar offline
+      if (isOnline) {
+        logForm('falha_online', 'procedimento_secao', {
+          orderServiceId,
+          parentId
+        });
+
+        Alert.alert(
+          'Falha na Conexão',
+          'Tentando salvar dados offline...',
+          [{ text: 'OK' }]
+        );
+
+        try {
+          // Recriar respostas para o modo offline
+          const respostas = resultado.items
+            .filter((item) => item.idPai === parentId)
+            .map((item) => {
+              const formItem = formData[item.id];
+              return {
+                quizReportId: item.id,
+                observacao: formItem?.comentario || '',
+                imagens: formItem?.imagens || [],
+              };
+            });
+
+          // Salvar no cache offline
+          const responsesArray = respostas.map(resposta => ({
+            orderServiceId,
+            quizId: resposta.quizReportId,
+            resposta: 'N/OK',
+            reprovacao: false,
+            observacao: resposta.observacao,
+            imagens: resposta.imagens.map(id => ({ id: String(id), uri: '' }))
+          }));
+          await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
+
+          // Salvar no sistema offline
+          for (const resposta of respostas) {
+            await saveOffline(
+              orderServiceId,
+              resposta.quizReportId,
+              'N/OK',
+              false,
+              resposta.observacao,
+              []
+            );
+          }
+
+          setSubmittedItems((prev) => [...prev, parentId]);
+          logQueue('adicionado', `procedimento_${orderServiceId}_${parentId}`, 'pendente');
+          logSuccess('Procedimento', 'Dados salvos offline após falha online', { orderServiceId, parentId });
+          
+          Alert.alert(
+            'Salvo Offline',
+            'Dados salvos localmente no cache devido à falha na conexão.',
+            [{ text: 'OK' }]
+          );
+        } catch (offlineError) {
+          logError('Procedimento', 'Falha ao salvar offline', { orderServiceId, parentId, error: offlineError });
+          Alert.alert('Erro', 'Falha ao salvar dados offline.');
+        }
+      }
+    }
+  };
 
     const handleImageUpload = (itemId: number, imagemUri: string) => {
         console.log("Upload de imagem:", { itemId, imagemUri });
@@ -278,147 +356,142 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     };
 
     const renderItems = (parentId: number) => {
-        const parentItems = quizItems.filter((item) => item.idPai === parentId);
-        if (parentItems.length === 0) return null;
-
-        return parentItems.map((item) => (
-            <View key={item.id} style={styles.item}>
-                <Text style={styles.subtitle}>{item.pergunta} - {item.id}</Text>
-                <TextInput
-                    style={styles.input}
-                    placeholder="Digite a justificativa por não haver foto"
-                    onChangeText={(text) => setFormData((prevState) => ({
-                        ...prevState,
-                        [item.id]: { ...prevState[item.id], comentario: text },
-                    }))}
-                    value={formData[item.id]?.comentario || ''}
-                />
-               <ImageUploader
-                    imagensUris={perguntaImagens
-                        .filter((pergunta) => pergunta.idPergunta === item.id)
-                        .map((pergunta) => pergunta.imagemUri)}
-                    onUpload={(image) => handleImageUpload(item.id, image)}
-                    onDelete={(image) => handleImageDelete(item.id, image)}
-                />
-
-            </View>
-        ));
-    };
+    if (!resultado) return null;
+    
+    const parentItems = resultado.items.filter((item) => item.idPai === parentId);
+    if (parentItems.length === 0) return null;
 
     return (
-        <View style={styles.itemContainer}>
-            {quizItems
-                .filter((item) => item.idPai === null && item.id !== 1 && item.id !== 6)
-                .map((parent) => (
-                    <View key={parent.id} style={styles.parentContainer}>
-                        <View style={styles.titleContainer}>
-                            <Text style={styles.title}>{parent.pergunta}</Text>
-                        </View>
-                        {renderItems(parent.id)}
-                        <View style={styles.submitButtonContainer}>
-                            <TouchableOpacity
-                                style={styles.submitButton}
-                                onPress={() => {
-                                    console.log('Enviando respostas do quiz:', parent);
-                                    handleSectionSubmit(parent.id);
-                                }}
-                            >
-                                <Text style={styles.submitButtonText}>
-                                    {submittedItems.includes(parent.id) ? 'Enviado' : 'Enviar'}
-                                </Text>
-                            </TouchableOpacity>
-                            {submittedItems.includes(parent.id) && (
-                                <View style={styles.enviado}>
-                                    <Text style={styles.enviadoText}>Respostas enviadas com sucesso!</Text>
-                                </View>
-                            )}
-                        </View>
-                    </View>
-                ))}
-        </View>
+      <View style={styles.itemContainer}>
+        {parentItems.map((item) => (
+          <View key={item.id} style={styles.item}>
+            <Text style={styles.question}>{item.pergunta}</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Digite um comentário"
+              value={formData[item.id]?.comentario || ''}
+              onChangeText={(text) => {
+                const newFormData = {
+                  ...formData,
+                  [item.id]: { ...formData[item.id], comentario: text },
+                };
+                setFormData(newFormData);
+                
+                // Atualizar cache com dados modificados
+                if (resultado) {
+                  updateCache({
+                    ...resultado,
+                    formData: newFormData
+                  });
+                  
+                  // Marcar como pendente para sincronização
+                  markAsPending(`Procedimento_${orderServiceId}`);
+                }
+              }}
+              multiline
+            />
+            <ImageUploader
+              imagensUris={perguntaImagens
+                .filter((p) => p.idPergunta === item.id)
+                .map((p) => p.imagemUri || '')}
+              onUpload={(imageUri: string) => handleImageUpload(item.id, imageUri)}
+              onDelete={(imageUri: string) => handleImageDelete(item.id, imageUri)}
+            />
+          </View>
+        ))}
+      </View>
     );
+  };
+
+  if (loading) return <Text>Carregando...</Text>;
+
+  if (!resultado || !resultado.items || resultado.items.length === 0) {
+    return <Text>Nenhuma pergunta encontrada.</Text>;
+  }
+
+  return (
+    <View style={styles.container}>
+      {resultado.items
+        .filter((item) => item.idPai === null && item.id !== 1 && item.id !== 6)
+        .map((parent) => (
+          <View key={parent.id} style={styles.section}>
+            <Text style={styles.sectionTitle}>{parent.pergunta}</Text>
+            {renderItems(parent.id)}
+            <TouchableOpacity
+              style={styles.submitButton}
+              onPress={() => handleSectionSubmit(parent.id)}
+              disabled={submittedItems.includes(parent.id)}
+            >
+              <Text style={styles.submitButtonText}>
+                {submittedItems.includes(parent.id) ? 'Enviado' : 'Enviar'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ))}
+    </View>
+  );
 };
 
 
 
 
 const styles = StyleSheet.create({
-    itemContainer: {
-        marginBottom: 20,
-    },
-    parentContainer: {
-        marginBottom: 15,
-        backgroundColor: '#fff',
-        padding: 15,
-        borderRadius: 10,
-        shadowColor: '#000',
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
-    },
-    titleContainer: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 10,
-    },
-    title: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: colors.secondary,
-    },
-    submitButtonContainer: {
-        marginTop: 10,
-    },
-    item: {
-        marginBottom: 15,
-    },
-    subtitle: {
-        fontSize: 16,
-        marginBottom: 10,
-    },
-    input: {
-        borderWidth: 1,
-        borderColor: '#ccc',
-        padding: 10,
-        borderRadius: 5,
-        marginBottom: 10,
-    },
-    enviado: {
-        backgroundColor: '#d9ffd9',
-        padding: 10,
-        borderRadius: 5,
-        marginTop: 10,
-    },
-    enviadoText: {
-        color: '#4caf50',
-        fontWeight: 'bold',
-    },
-    imageContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        marginBottom: 10,
-    },
-    image: {
-        width: 100,
-        height: 100,
-        marginRight: 10,
-        marginBottom: 10,
-        borderRadius: 5,
-    },
-    submitButton: {
-        backgroundColor: '#d7711e',
-        paddingVertical: 10,
-        paddingHorizontal: 20,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    submitButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
+    padding: 10,
+  },
+  section: {
+    marginBottom: 20,
+    backgroundColor: '#fff',
+    padding: 15,
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  sectionTitle: {
+    fontWeight: 'bold',
+    fontSize: 18,
+    color: colors.secondary,
+    marginBottom: 15,
+  },
+  itemContainer: {
+    marginBottom: 15,
+  },
+  item: {
+    marginBottom: 15,
+  },
+  question: {
+    fontSize: 16,
+    color: '#333',
+    marginBottom: 8,
+    fontWeight: '500',
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 10,
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  submitButton: {
+    backgroundColor: colors.primary,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  submitButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
 });
 
 export default Procedimento;

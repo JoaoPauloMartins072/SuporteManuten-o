@@ -40,18 +40,18 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     { key: 'procedimento', title: 'Procedimentos', icon: 'build' },
   ];
 
-  const { isOnline, hasPendingItems, syncData } = useOfflineMode();
+  const { isOnline, syncData } = useOfflineMode();
   // Estado para controlar o refresh
   const [isRefreshing, setIsRefreshing] = useState(false);
   
   // Hook para sincronização de cache
-  const { syncAllCaches, syncState: cacheSyncState, pendingItems } = useCacheSync();
+  const { syncAllCaches, syncState: cacheSyncState } = useCacheSync();
   
   // Estado para controlar se o card está minimizado
   const [isCardMinimized, setIsCardMinimized] = useState(false);
 
-  // Debug: verificar valores do hook
-  console.log('[DetalheOrdem] useOfflineMode values:', { isOnline, hasPendingItems });
+  // Log para debug - removido hasPendingItems
+  console.log('[DetalheOrdem] useOfflineMode values:', { isOnline });
 
   // Hook para responsividade do header
   const [screenWidth, setScreenWidth] = useState(Dimensions.get('window').width);
@@ -84,26 +84,14 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
   // Funções para o header
   const getStatusText = () => {
     if (isOnline) {
-      if (pendingItems > 0) {
-        return `Online (${pendingItems} pendente${pendingItems > 1 ? 's' : ''})`;
-      }
       return 'Online';
-    }
-    if (hasPendingItems || pendingItems > 0) {
-      return `Pendente (${Math.max(hasPendingItems ? 1 : 0, pendingItems)})`;
     }
     return 'Offline';
   };
 
   const getStatusColor = () => {
     if (isOnline) {
-      if (pendingItems > 0) {
-        return '#FF9800'; // Amarelo para pendente
-      }
       return '#4CAF50'; // Verde para online
-    }
-    if (hasPendingItems || pendingItems > 0) {
-      return '#FF9800'; // Amarelo para pendente
     }
     return '#F44336'; // Vermelho para offline
   };
@@ -269,7 +257,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
       unsubscribe();
       clearTimeout(timeoutId);
     };
-  }, [navigation, isOnline, hasPendingItems, isRefreshing, screenWidth, ordemId, handleRefresh]);
+  }, [navigation, isOnline, isRefreshing, screenWidth, ordemId, handleRefresh]);
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -423,6 +411,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    marginRight: 16, // Adicionar margem direita para não encostar na borda
   },
   refreshButton: {
     backgroundColor: 'transparent',

@@ -107,7 +107,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
   
   // Hook para modo offline
-  const { saveOffline, isOnline, hasPendingItems } = useOfflineMode();
+  const { saveOffline, isOnline } = useOfflineMode();
   
   // Hook para sincronização de cache
   const { addSyncListener, removeSyncListener, markAsPending, clearPending } = useCacheSync();

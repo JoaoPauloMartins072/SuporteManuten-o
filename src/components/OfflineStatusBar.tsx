@@ -20,7 +20,7 @@ const localColors = {
 };
 
 const OfflineStatusBar: React.FC = () => {
-  const { isOnline, hasPendingItems, syncData, toggleDebugMode, debugMode, forceConnectivityCheck, simulateConnectivityChange } = useOfflineMode();
+  const { isOnline, syncData, toggleDebugMode, debugMode, forceConnectivityCheck, simulateConnectivityChange } = useOfflineMode();
   const [showLoggingPanel, setShowLoggingPanel] = useState(false);
 
   // Sistema de logging detalhado
@@ -121,19 +121,16 @@ const OfflineStatusBar: React.FC = () => {
 
   const getStatusText = () => {
     if (!isOnline) return 'Offline';
-    if (hasPendingItems) return `${hasPendingItems} item(s) pendente(s)`;
     return 'Online';
   };
 
   const getStatusColor = () => {
     if (!isOnline) return localColors.error;
-    if (hasPendingItems) return localColors.warning;
     return localColors.success;
   };
 
   const getStatusIcon = () => {
     if (!isOnline) return '📡';
-    if (hasPendingItems) return '⏳';
     return '✅';
   };
 
@@ -148,7 +145,7 @@ const OfflineStatusBar: React.FC = () => {
         </View>
 
         <View style={styles.actionsSection}>
-          {hasPendingItems && (
+          {isOnline && (
             <TouchableOpacity style={styles.syncButton} onPress={handleSync}>
               <Text style={styles.syncButtonText}>Sincronizar</Text>
             </TouchableOpacity>

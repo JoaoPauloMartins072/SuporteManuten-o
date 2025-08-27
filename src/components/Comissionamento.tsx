@@ -9,16 +9,119 @@ import { fetchQuizImages } from '../services/quizService';
 import { QuizImageItem } from '../types/interfaces/ProcedimentoInterfaces';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import OfflineResponseService from '../services/offlineResponseService';
+import { useSmartCache } from '../hooks/useSmartCache';
+import { useCacheSync } from '../context/CacheSyncContext';
+import { logForm, logCache, logQueue, logError, logSuccess } from '../utils/logging/logger';
+
+// Interface para dados do cache
+interface ComissionamentoData {
+  items: QuizImageItem[];
+  formData: { [key: number]: string };
+}
 
 const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => {
-  const [quizItems, setQuizItems] = useState<QuizImageItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Sistema de cache inteligente
+  const {
+    data: resultado,
+    isLoading: loading,
+    error,
+    syncState,
+    loadData,
+    updateCache,
+    syncWithDatabase,
+    saveData,
+    refresh
+  } = useSmartCache<ComissionamentoData>(
+    {
+      key: `comissionamento_${orderServiceId}`,
+      version: '1.0.0',
+      ttl: 300000, // 5 minutos
+      autoSync: false // Sincronização manual
+    },
+    // Função para buscar do banco
+    async () => {
+      logForm('carregando', 'comissionamento', { orderServiceId });
+      
+      try {
+        // Carrega os dados das perguntas
+        const quizData = await fetchQuizImages();
+        const items = quizData.items || [];
+
+        // Carrega as respostas do backend
+        const savedResponses = await fetchComissionamentoResponses(orderServiceId);
+
+        // Salvar no cache offline automaticamente
+        logCache('salvando', 'comissionamento_respostas', { 
+          orderServiceId, 
+          responsesCount: savedResponses ? Object.keys(savedResponses).length : 0 
+        });
+        await OfflineResponseService.saveResponses(orderServiceId, savedResponses);
+
+        // Formatar respostas
+        const formData = savedResponses || {};
+
+        logForm('carregado', 'comissionamento', { 
+          orderServiceId, 
+          questionsCount: items.length,
+          responsesCount: Object.keys(formData).length
+        });
+
+        return {
+          items,
+          formData
+        };
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+        logError('Comissionamento', 'Erro ao carregar dados online', { orderServiceId, error: errorMessage });
+
+        // Se falhar online, carrega do cache offline
+        logCache('carregando_offline', 'comissionamento', { orderServiceId });
+        const cachedResponses = await OfflineResponseService.getResponses(orderServiceId);
+        
+        if (cachedResponses) {
+          logCache('encontrado_offline', 'comissionamento', { 
+            orderServiceId, 
+            responsesCount: cachedResponses.length 
+          });
+          
+          // Converter formato do cache
+          const formData = cachedResponses.reduce<{ [key: number]: string }>(
+            (acc, response) => {
+              acc[response.quizId] = response.resposta || 'N/OK';
+              return acc;
+            },
+            {}
+          );
+
+          // Buscar dados do quiz do cache offline
+          const quizData = await fetchQuizImages();
+          const items = quizData.items || [];
+
+          return {
+            items,
+            formData
+          };
+        } else {
+          logCache('nada_encontrado', 'comissionamento', { orderServiceId });
+          return {
+            items: [],
+            formData: {}
+          };
+        }
+      }
+    }
+  );
+
+  // Estados locais para formulário
   const [formData, setFormData] = useState<{ [key: number]: string }>({});
+  const [submittedItems, setSubmittedItems] = useState<number[]>([]);
   const [saveStatus, setSaveStatus] = useState<Record<number, boolean>>({});
-  const [submittedItems, setSubmittedItems] = useState<number[]>([]); // Estado para controlar os itens enviados
   
   // Hook para modo offline
-  const { saveOffline, isOnline, hasPendingItems } = useOfflineMode();
+  const { saveOffline, isOnline } = useOfflineMode();
+  
+  // Hook para sincronização de cache
+  const { addSyncListener, removeSyncListener, markAsPending } = useCacheSync();
   
   const colors = {
     primary: '#000',
@@ -26,152 +129,142 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     success: '#0f0', // Adiciona sucesso
   };
   
+  // Sincronizar dados do cache quando carregados
   useEffect(() => {
-    const loadQuizData = async () => {
-      setLoading(true);
+    if (resultado) {
+      logCache('dados_sincronizados', 'comissionamento', { 
+        orderServiceId, 
+        itemsCount: resultado.items?.length || 0 
+      });
+      setFormData(resultado.formData || {});
+    }
+  }, [resultado]);
+
+  // Adicionar listener de sincronização
+  useEffect(() => {
+    const componentId = `Comissionamento_${orderServiceId}`;
+    
+    // Função de sincronização que será chamada pelo header
+    const syncCallback = async () => {
+      logForm('sincronização', 'comissionamento', { orderServiceId, trigger: 'header' });
       try {
-        // Carrega os dados das perguntas
-        const quizData = await fetchQuizImages();
-        setQuizItems(quizData.items || []);
-
-        // Carrega as respostas do backend
-        const savedResponses = await fetchComissionamentoResponses(orderServiceId);
-
-        // ✅ SALVAR NO CACHE OFFLINE automaticamente
-        console.log('💾 [Comissionamento] Salvando respostas no cache offline...', {
-            responsesCount: savedResponses ? Object.keys(savedResponses).length : 0,
-            sampleResponse: savedResponses ? Object.entries(savedResponses)[0] : null
-        });
-        await OfflineResponseService.saveResponses(orderServiceId, savedResponses);
-        console.log('✅ [Comissionamento] Respostas salvas no cache offline com sucesso!');
-
-        // Atualiza o formData com as respostas recebidas, garantindo que seja no formato correto
-        setFormData(savedResponses);
-
+        // Atualizar cache com dados do banco
+        await refresh();
+        logForm('sincronizado', 'comissionamento', { orderServiceId });
       } catch (error) {
-        console.log('❌ [Comissionamento] Erro online, tentando carregar do cache offline...', {
-          error: error instanceof Error ? error.message : 'Unknown error',
-          orderServiceId,
-          timestamp: new Date().toISOString()
-        });
-
-        // ✅ SE FALHAR ONLINE, CARREGA DO CACHE OFFLINE
-        console.log('📱 [Comissionamento] Verificando cache offline...');
-        const cachedResponses = await OfflineResponseService.getResponses(orderServiceId);
-        
-        if (cachedResponses) {
-          console.log('📱 [Comissionamento] Respostas encontradas no cache offline:', {
-            orderServiceId,
-            responsesCount: cachedResponses.length,
-            timestamp: new Date().toISOString()
-          });
-          
-          // ✅ CORREÇÃO: Converter formato do cache para o formato esperado
-          const formattedResponses = cachedResponses.reduce<{ [key: number]: string }>(
-            (acc, response) => {
-              // ✅ CORREÇÃO: Usar quizId correto e mapear resposta
-              acc[response.quizId] = response.resposta || 'N/OK';
-              console.log(`📱 [Comissionamento] Mapeando resposta ${response.quizId}:`, response.resposta);
-              return acc;
-            },
-            {}
-          );
-          
-          console.log('📱 [Comissionamento] Respostas formatadas do cache:', formattedResponses);
-          setFormData(formattedResponses);
-        } else {
-          console.log('❌ [Comissionamento] Nenhuma resposta encontrada no cache offline');
-        }
-      } finally {
-        setLoading(false);
+        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+        logError('Comissionamento', 'Erro na sincronização', { orderServiceId, error: errorMessage });
       }
     };
 
-    loadQuizData();
-  }, [orderServiceId]);
+    // Registrar listener
+    addSyncListener(componentId, syncCallback);
 
+    // Cleanup: remover listener quando componente for desmontado
+    return () => {
+      removeSyncListener(componentId);
+    };
+  }, [orderServiceId]); // Removidas dependências que causavam loops
 
 
   const handleValueChange = (itemId: number, value: string) => {
-
-    setFormData((prevData) => ({
-      ...prevData,
-      [itemId]: value, // Salva diretamente o valor como string
-    }));
+    const newFormData = {
+      ...formData,
+      [itemId]: value,
+    };
+    setFormData(newFormData);
+    
+    // Atualizar cache com dados modificados
+    if (resultado) {
+      updateCache({
+        ...resultado,
+        formData: newFormData
+      });
+      
+      // Marcar como pendente para sincronização
+      markAsPending(`Comissionamento_${orderServiceId}`);
+    }
   };
 
-  
+  const handleSectionSubmit = async (sectionId: number) => {
+    const sectionItems = resultado?.items.filter(item => item.idPai === sectionId) || [];
+    const sectionResponses: { [key: number]: string } = {};
+    
+    // Coletar respostas da seção
+    sectionItems.forEach(item => {
+      if (formData[item.id]) {
+        sectionResponses[item.id] = formData[item.id];
+      }
+    });
 
-  const handleSectionSubmit = async (parentId: number) => {
+    if (Object.keys(sectionResponses).length === 0) {
+      Alert.alert('Aviso', 'Nenhuma resposta para enviar nesta seção.');
+      return;
+    }
+
+    logForm('enviando', 'comissionamento_secao', { 
+      orderServiceId, 
+      sectionId, 
+      responsesCount: Object.keys(sectionResponses).length 
+    });
+
     try {
-      // Dados formatados diretamente do formData
-      const dadosFormatados = {
-        ordemServicoId: orderServiceId,
-        ordemAssinada: formData[2] === "OK", // Mapear IDs para os campos
-        checkListPreenchido: formData[4] === "OK",
-        documentoFoto: formData[5] === "OK",
-        instalacaoReportPadrao: formData[3] === "OK",
-        testeFuncionamento: formData[8] === "OK",
-        testeRun: formData[7] === "OK",
-      };
-
       // Se estiver offline, salvar localmente
       if (!isOnline) {
-        console.log('📱 [Comissionamento] Modo offline detectado, salvando no cache...', {
+        logForm('salvando_offline', 'comissionamento_secao', {
           orderServiceId,
-          parentId,
-          timestamp: new Date().toISOString()
+          sectionId
         });
 
-        // ✅ SALVAR CADA RESPOSTA NO CACHE OFFLINE
-        for (const [quizId, resposta] of Object.entries(formData)) {
-          if (resposta && resposta !== '') {
-            await OfflineResponseService.saveResponse({
-              orderServiceId: orderServiceId,
-              quizId: parseInt(quizId),
-              resposta: resposta,
-              reprovacao: false,
-              observacao: `Comissionamento: ${resposta}`,
-              imagens: []
-            });
-          }
-        }
-
-        // ✅ SALVAR NO SISTEMA OFFLINE também (para sincronização futura)
-        const success = await saveOffline(
+        // Salvar no cache offline
+        const responsesArray = Object.entries(sectionResponses).map(([quizId, resposta]) => ({
           orderServiceId,
-          parentId,
-          'N/OK',
-          false,
-          `Comissionamento: ${Object.keys(formData).length} campos`,
-          []
-        );
-
-        if (success) {
-          setSubmittedItems((prev) => [...prev, parentId]);
-          Alert.alert(
-            'Salvo Offline',
-            'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
-            [{ text: 'OK' }]
+          quizId: parseInt(quizId),
+          resposta,
+          reprovacao: false,
+          observacao: `Comissionamento: ${resposta}`,
+          imagens: []
+        }));
+        await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
+        
+        // Salvar no sistema offline para sincronização futura
+        for (const [quizId, resposta] of Object.entries(sectionResponses)) {
+          await saveOffline(
+            orderServiceId,
+            parseInt(quizId),
+            resposta,
+            false,
+            '',
+            []
           );
-        } else {
-          Alert.alert('Erro', 'Falha ao salvar dados offline.');
         }
+
+        setSaveStatus(prev => ({ ...prev, [sectionId]: true }));
+        logQueue('adicionado', `comissionamento_${orderServiceId}_${sectionId}`, 'pendente');
+        logSuccess('Comissionamento', 'Dados salvos offline', { orderServiceId, sectionId });
+        
+        Alert.alert(
+          'Salvo Offline',
+          'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
+          [{ text: 'OK' }]
+        );
         return;
       }
 
       // Se estiver online, tentar enviar normalmente
-      await enviarRespostasComissionamento(orderServiceId, dadosFormatados);
-      setSubmittedItems((prev) => [...prev, parentId]); // Marca a seção como enviada
+      await enviarRespostasComissionamento(orderServiceId, sectionResponses);
+      setSaveStatus(prev => ({ ...prev, [sectionId]: true }));
+      logSuccess('Comissionamento', 'Dados enviados online', { orderServiceId, sectionId });
+      
     } catch (error) {
-      console.error('Erro ao enviar respostas do Comissionamento:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('Comissionamento', 'Erro ao enviar dados', { orderServiceId, sectionId, error: errorMessage });
       
       // Se falhou online, tentar salvar offline
       if (isOnline) {
-        console.log('⚠️ [Comissionamento] Falha online, salvando no cache offline...', {
+        logForm('falha_online', 'comissionamento_secao', {
           orderServiceId,
-          parentId,
-          timestamp: new Date().toISOString()
+          sectionId
         });
 
         Alert.alert(
@@ -180,36 +273,42 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           [{ text: 'OK' }]
         );
 
-        // ✅ SALVAR NO CACHE OFFLINE
-        for (const [quizId, resposta] of Object.entries(formData)) {
-          if (resposta && resposta !== '') {
-            await OfflineResponseService.saveResponse({
-              orderServiceId: orderServiceId,
-              quizId: parseInt(quizId),
-              resposta: resposta,
-              reprovacao: false,
-              observacao: `Comissionamento: ${resposta}`,
-              imagens: []
-            });
+        try {
+          // Salvar no cache offline
+          const responsesArray = Object.entries(sectionResponses).map(([quizId, resposta]) => ({
+            orderServiceId,
+            quizId: parseInt(quizId),
+            resposta,
+            reprovacao: false,
+            observacao: `Comissionamento: ${resposta}`,
+            imagens: []
+          }));
+          await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
+          
+          // Salvar no sistema offline
+          for (const [quizId, resposta] of Object.entries(sectionResponses)) {
+            await saveOffline(
+              orderServiceId,
+              parseInt(quizId),
+              resposta,
+              false,
+              '',
+              []
+            );
           }
-        }
 
-        const success = await saveOffline(
-          orderServiceId,
-          parentId,
-          'N/OK',
-          false,
-          `Comissionamento: ${Object.keys(formData).length} campos`,
-          []
-        );
-
-        if (success) {
-          setSubmittedItems((prev) => [...prev, parentId]);
+          setSaveStatus(prev => ({ ...prev, [sectionId]: true }));
+          logQueue('adicionado', `comissionamento_${orderServiceId}_${sectionId}`, 'pendente');
+          logSuccess('Comissionamento', 'Dados salvos offline após falha online', { orderServiceId, sectionId });
+          
           Alert.alert(
             'Salvo Offline',
             'Dados salvos localmente no cache devido à falha na conexão.',
             [{ text: 'OK' }]
           );
+        } catch (offlineError) {
+          logError('Comissionamento', 'Falha ao salvar offline', { orderServiceId, sectionId, error: offlineError });
+          Alert.alert('Erro', 'Falha ao salvar dados offline.');
         }
       }
     }
@@ -219,19 +318,19 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
 
   if (loading) return <Text>Carregando...</Text>;
 
-  if (!quizItems || quizItems.length === 0) return <Text>Nenhuma pergunta encontrada.</Text>;
+  if (!resultado || !resultado.items || resultado.items.length === 0) return <Text>Nenhuma pergunta encontrada.</Text>;
 
   return (
     <View style={styles.container}>
       {/* Picker para Documentações */}
       <View style={styles.itemContainer}>
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>{quizItems.find(item => item.id === 1)?.pergunta}</Text>
+          <Text style={styles.title}>{resultado.items.find(item => item.id === 1)?.pergunta}</Text>
           <TouchableOpacity onPress={() => handleSectionSubmit(1)}>
           <Icon name="save" size={20} color={saveStatus[1] ? colors.success : colors.secondary} />
           </TouchableOpacity>
         </View>
-        {quizItems.filter(item => item.idPai === 1).map((item) => (
+        {resultado.items.filter(item => item.idPai === 1).map((item) => (
           <View key={item.id}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
             <Select
@@ -251,12 +350,12 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       {/* Picker para S-Net */}
       <View style={styles.itemContainer}>
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>{quizItems.find(item => item.id === 6)?.pergunta}</Text>
+          <Text style={styles.title}>{resultado.items.find(item => item.id === 6)?.pergunta}</Text>
           <TouchableOpacity onPress={() => handleSectionSubmit(6)}>
             <Icon name="save" size={20} color={saveStatus[6] ? colors.success : colors.secondary} />
           </TouchableOpacity>
         </View>
-        {quizItems.filter(item => item.idPai === 6).map((item) => (
+        {resultado.items.filter(item => item.idPai === 6).map((item) => (
           <View key={item.id}>
             <Text style={styles.subtitle}>{item.pergunta}</Text>
             <Select
