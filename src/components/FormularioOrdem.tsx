@@ -10,6 +10,7 @@ import { useSmartCache, SyncState } from '../hooks/useSmartCache';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
 import { useCacheSync } from '../context/CacheSyncContext';
+import { logForm, logCache, logQueue, logError, logSuccess } from '../utils/logging/logger';
 
 // Interface estendida para incluir dados do formulário
 interface FormularioOrdemData extends QuizApiResponse {
@@ -18,6 +19,18 @@ interface FormularioOrdemData extends QuizApiResponse {
 }
 
 const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => {
+  // Função para buscar imagens (movida para cima)
+  const fetchImage = async (imageId: string) => {
+    try {
+      const imageUrl = await fetchQuizImageUrl(imageId);
+      return imageUrl;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('FormularioOrdem', `Erro ao buscar imagem ${imageId}`, { error: errorMessage });
+      return null;
+    }
+  };
+
   // Sistema de cache inteligente para dados do quiz
   const {
     data: resultado,
@@ -38,7 +51,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     },
     // Função para buscar do banco
     async () => {
-      console.log('🌐 [FormularioOrdem] Buscando dados do banco...');
+      logForm('carregando', 'formulario_ordem', { orderServiceId });
       const quizData = await fetchQuizData();
       const savedResponses = await fetchSavedResponses(orderServiceId);
       
@@ -54,21 +67,31 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       }, {}) || {};
 
       // Pré-carregar URLs das imagens
-      const fetchImagePromises: Promise<PerguntaImagem>[] = [];
+      const fetchImagePromises: Promise<PerguntaImagem | null>[] = [];
       for (const response of savedResponses) {
         if (response.imagens && response.imagens.length > 0) {
           for (const image of response.imagens) {
             fetchImagePromises.push(
-              fetchImage(image.id).then((imagemUrl) => ({
-                idPergunta: response.quizId,
-                imagemUri: imagemUrl,
-              }))
+              fetchImage(image.id).then((imagemUrl) => 
+                imagemUrl ? {
+                  idPergunta: response.quizId,
+                  imagemUri: imagemUrl,
+                } : null
+              )
             );
           }
         }
       }
       
-      const perguntasImagensQuiz = await Promise.all(fetchImagePromises);
+      const perguntasImagensQuiz = (await Promise.all(fetchImagePromises))
+        .filter((item): item is PerguntaImagem => item !== null);
+      
+      logForm('carregado', 'formulario_ordem', { 
+        orderServiceId, 
+        questionsCount: quizData.items?.length || 0,
+        savedResponsesCount: savedResponses?.length || 0,
+        imagesCount: perguntasImagensQuiz.length
+      });
       
       return {
         ...quizData,
@@ -92,7 +115,10 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   // Sincronizar dados do cache quando carregados
   useEffect(() => {
     if (resultado) {
-      console.log('💾 [FormularioOrdem] Dados carregados do cache, sincronizando estados locais...');
+      logCache('dados_sincronizados', 'formulario_ordem', { 
+        orderServiceId, 
+        itemsCount: resultado.items?.length || 0 
+      });
       setFormData(resultado.formData || {});
       setPerguntaImagens(resultado.perguntaImagens || []);
     }
@@ -104,13 +130,14 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     
     // Função de sincronização que será chamada pelo header
     const syncCallback = async () => {
-      console.log('🔄 [FormularioOrdem] Sincronização solicitada pelo header...');
+      logForm('sincronização', 'formulario_ordem', { orderServiceId, trigger: 'header' });
       try {
         // Atualizar cache com dados do banco
         await refresh();
-        console.log('✅ [FormularioOrdem] Sincronização concluída');
+        logForm('sincronizado', 'formulario_ordem', { orderServiceId });
       } catch (error) {
-        console.error('❌ [FormularioOrdem] Erro na sincronização:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+        logError('FormularioOrdem', 'Erro na sincronização', { orderServiceId, error: errorMessage });
       }
     };
 
@@ -121,7 +148,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     return () => {
       removeSyncListener(componentId);
     };
-  }, [orderServiceId, addSyncListener, removeSyncListener, refresh]);
+  }, [orderServiceId]); // Removidas dependências que causavam loops
 
   // Funções de manipulação do formulário
   const handleSwitchChange = (id: number, value: boolean) => {
@@ -218,15 +245,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }
   };
 
-  const fetchImage = async (imageId: string) => {
-    try {
-      const imageUrl = await fetchQuizImageUrl(imageId);
-      return imageUrl;
-    } catch (error) {
-      console.error(`Erro ao buscar imagem com ID ${imageId}:`, error);
-    }
-  };
-
 
   const handleSubmit = async (subItemId: number) => {
     const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
@@ -244,13 +262,19 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         observacao: formData[itemToSubmit.id]?.text || '',
       };
 
+      logForm('enviando', 'formulario_ordem', { 
+        orderServiceId, 
+        questionId: itemToSubmit.id, 
+        response: resposta.response,
+        hasImages: resposta.ArquivosUri.length > 0
+      });
+
       try {
         // Se estiver offline, salvar localmente
         if (!isOnline) {
-          console.log('📱 [FormularioOrdem] Modo offline detectado, salvando no cache...', {
+          logForm('salvando_offline', 'formulario_ordem', {
             orderServiceId: resposta.orderServiceId,
-            quizId: resposta.quizId,
-            timestamp: new Date().toISOString()
+            quizId: resposta.quizId
           });
 
           // ✅ SALVAR NO CACHE OFFLINE primeiro
@@ -277,12 +301,15 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
           if (success) {
             setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+            logQueue('adicionado', `form_${resposta.orderServiceId}_${resposta.quizId}`, 'pendente');
+            logSuccess('FormularioOrdem', 'Dados salvos offline', { orderServiceId, quizId: resposta.quizId });
             Alert.alert(
               'Salvo Offline',
               'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
               [{ text: 'OK' }]
             );
           } else {
+            logError('FormularioOrdem', 'Falha ao salvar offline', { orderServiceId, quizId: resposta.quizId });
             Alert.alert('Erro', 'Falha ao salvar dados offline.');
           }
           return;
@@ -298,15 +325,16 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
           resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
         );
         setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+        logSuccess('FormularioOrdem', 'Dados enviados online', { orderServiceId, quizId: resposta.quizId });
       } catch (error) {
-        console.error('Erro ao enviar dados:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+        logError('FormularioOrdem', 'Erro ao enviar dados', { orderServiceId, quizId: resposta.quizId, error: errorMessage });
         
         // Se falhou online, tentar salvar offline
         if (isOnline) {
-          console.log('⚠️ [FormularioOrdem] Falha online, salvando no cache offline...', {
+          logForm('falha_online', 'formulario_ordem', {
             orderServiceId: resposta.orderServiceId,
-            quizId: resposta.quizId,
-            timestamp: new Date().toISOString()
+            quizId: resposta.quizId
           });
 
           Alert.alert(
@@ -338,6 +366,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
           if (success) {
             setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+            logQueue('adicionado', `form_${resposta.orderServiceId}_${resposta.quizId}`, 'pendente');
+            logSuccess('FormularioOrdem', 'Dados salvos offline após falha online', { orderServiceId, quizId: resposta.quizId });
             Alert.alert(
               'Salvo Offline',
               'Dados salvos localmente no cache devido à falha na conexão.',

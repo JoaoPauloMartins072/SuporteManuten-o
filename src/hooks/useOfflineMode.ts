@@ -6,22 +6,20 @@ import { offlineDatabase } from '../services/offlineDatabase';
 import { offlineImageService } from '../services/offlineImageService';
 import { syncService } from '../services/syncService';
 import { connectivityService } from '../services/connectivityService';
+import { logNetwork, logCache, logQueue, logError } from '../utils/logging/logger';
 
 export const useOfflineMode = () => {
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [hasPendingItems, setHasPendingItems] = useState<boolean>(false);
 
-  console.log('[useOfflineMode] Hook inicializado');
-
   const checkNetworkStatus = useCallback(async () => {
     try {
-      console.log('[useOfflineMode] Verificando status da rede...');
       const online = await connectivityService.checkConnectivityQuick();
-      console.log('[useOfflineMode] Status da rede:', online);
       setIsOnline(online);
       return online;
     } catch (error) {
-      console.error('[useOfflineMode] Erro ao verificar rede:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('useOfflineMode', 'Erro ao verificar rede', { error: errorMessage });
       setIsOnline(false);
       return false;
     }
@@ -29,13 +27,12 @@ export const useOfflineMode = () => {
 
   const checkPendingItems = useCallback(async () => {
     try {
-      console.log('[useOfflineMode] Verificando itens pendentes...');
       const hasData = await offlineDatabase.hasOfflineData();
-      console.log('[useOfflineMode] Itens pendentes:', hasData);
       setHasPendingItems(hasData);
       return hasData;
     } catch (error) {
-      console.error('[useOfflineMode] Erro ao verificar itens pendentes:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('useOfflineMode', 'Erro ao verificar itens pendentes', { error: errorMessage });
       setHasPendingItems(false);
       return false;
     }
@@ -70,69 +67,87 @@ export const useOfflineMode = () => {
       // Atualizar status de itens pendentes
       await checkPendingItems();
       
+      logCache('salvo', `form_${orderServiceId}_${quizId}`, { 
+        orderServiceId, 
+        quizId, 
+        response,
+        imagensCount: imagens.length 
+      });
+      
       return formDataId;
     } catch (error) {
-      console.error('Erro ao salvar offline:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('useOfflineMode', 'Erro ao salvar offline', { 
+        orderServiceId, 
+        quizId, 
+        error: errorMessage 
+      });
       throw error;
     }
   }, [checkPendingItems]);
 
   const syncData = useCallback(async () => {
     try {
-      await syncService.syncOfflineData();
+      logQueue('sincronização', 'iniciada', 'processando');
+      await syncService.syncAll({ type: 'manual', timestamp: Date.now() });
       await checkPendingItems();
+      logQueue('sincronização', 'concluída', 'sucesso');
     } catch (error) {
-      console.error('Erro ao sincronizar dados:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      logError('useOfflineMode', 'Erro ao sincronizar dados', { error: errorMessage });
       throw error;
     }
   }, [checkPendingItems]);
 
   useEffect(() => {
     let isMounted = true;
-    console.log('[useOfflineMode] useEffect executado');
 
     const initializeOfflineMode = async () => {
       try {
-        console.log('[useOfflineMode] Inicializando modo offline...');
         await offlineDatabase.initDatabase();
         await checkNetworkStatus();
         await checkPendingItems();
-        console.log('[useOfflineMode] Modo offline inicializado com sucesso');
+        logCache('inicializado', 'offline_mode', { status: 'sucesso' });
       } catch (error) {
-        console.error('[useOfflineMode] Erro ao inicializar modo offline:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+        logError('useOfflineMode', 'Erro ao inicializar modo offline', { error: errorMessage });
       }
     };
 
     initializeOfflineMode();
 
-    // Verificar conectividade a cada 5 segundos para mobile
+    // Verificar conectividade a cada 30 segundos (reduzido de 5 para 30)
     const connectivityInterval = setInterval(async () => {
       if (isMounted) {
         await checkNetworkStatus();
       }
-    }, 5000);
+    }, 30000);
 
     // Configurar listeners para mudanças de conectividade
     const removeConnectivityListener = connectivityService.addListener((status) => {
       if (isMounted) {
-        console.log('[useOfflineMode] Status de conectividade mudou:', status);
+        const wasOnline = isOnline;
         setIsOnline(status.isOnline);
-        if (status.isOnline) {
-          // Tentar sincronizar quando voltar online
-          syncData().catch(console.error);
+        
+        // Log apenas quando mudar o status
+        if (wasOnline !== status.isOnline) {
+          if (status.isOnline) {
+            logNetwork('online', 'conectividade restaurada');
+            // Tentar sincronizar quando voltar online
+            syncData().catch(console.error);
+          } else {
+            logNetwork('offline', 'conectividade perdida');
+          }
         }
       }
     });
 
     return () => {
-      console.log('[useOfflineMode] Cleanup do useEffect');
       isMounted = false;
       clearInterval(connectivityInterval);
       removeConnectivityListener();
     };
-  }, [checkNetworkStatus, checkPendingItems, syncData]);
-
-  console.log('[useOfflineMode] Retornando valores:', { isOnline, hasPendingItems });
+  }, []); // Removidas dependências que causavam re-renders
 
   return {
     isOnline,
