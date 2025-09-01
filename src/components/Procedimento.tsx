@@ -1,7 +1,7 @@
-// Versão Antiga do Componente Procedimento
+// Versão Refatorada do Componente Procedimento com Estados EF
 
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, TextInput, StyleSheet, Alert, TouchableOpacity } from 'react-native';
+import { View, Text, Button, TextInput, StyleSheet, Alert, TouchableOpacity, Image } from 'react-native';
 import { colors } from '../../assets/theme';
 import ImageUploader from './ImageUploader';
 import { ProcedimentoProps, QuizImageItem, PerguntaImagem } from '../types/interfaces/ProcedimentoInterfaces';
@@ -14,11 +14,21 @@ import { useSmartCache } from '../hooks/useSmartCache';
 import { useCacheSync } from '../context/CacheSyncContext';
 import { logForm, logCache, logQueue, logError, logSuccess } from '../utils/logging/logger';
 
+// Estados EF conforme especificação
+type FormState = 'RASCUNHO' | 'ENVIADO' | 'TRAVADO';
+
 // Interface para dados do cache
 interface ProcedimentoData {
   items: QuizImageItem[];
   formData: Record<number, { comentario?: string; imagens?: string[] }>;
   perguntaImagens: PerguntaImagem[];
+}
+
+// Interface para estado do formulário
+interface FormStateData {
+  state: FormState;
+  submittedAt?: Date;
+  lockedAt?: Date;
 }
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
@@ -148,8 +158,10 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
   // Estados locais para formulário
   const [formData, setFormData] = useState<Record<number, { comentario?: string; imagens?: string[] }>>({});
-  const [submittedItems, setSubmittedItems] = useState<number[]>([]);
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
+  
+  // NOVO: Estados EF para cada seção
+  const [sectionStates, setSectionStates] = useState<Record<number, FormStateData>>({});
   
   // Hook para modo offline
   const { saveOffline, isOnline } = useOfflineMode();
@@ -164,8 +176,32 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         orderServiceId, 
         itemsCount: resultado.items?.length || 0 
       });
-      setFormData(resultado.formData || {});
-      setPerguntaImagens(resultado.perguntaImagens || []);
+      
+      // NOVO: Sincronizar formData com perguntaImagens
+      const newFormData = { ...resultado.formData };
+      const newPerguntaImagens = [...resultado.perguntaImagens];
+      
+      // Garantir que cada item tenha um array de imagens
+      resultado.items.forEach((item) => {
+        if (!newFormData[item.id]) {
+          newFormData[item.id] = { comentario: '', imagens: [] };
+        }
+        if (!newFormData[item.id].imagens) {
+          newFormData[item.id].imagens = [];
+        }
+      });
+      
+      setFormData(newFormData);
+      setPerguntaImagens(newPerguntaImagens);
+      
+      // Inicializar estados EF para cada seção
+      const initialStates: Record<number, FormStateData> = {};
+      resultado.items
+        .filter((item) => item.idPai === null)
+        .forEach((parent) => {
+          initialStates[parent.id] = { state: 'RASCUNHO' };
+        });
+      setSectionStates(initialStates);
     }
   }, [resultado]);
 
@@ -194,6 +230,58 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       removeSyncListener(componentId);
     };
   }, [orderServiceId]); // Removidas dependências que causavam loops
+
+  // NOVO: Função para validar seção pode ser enviada
+  const canSubmitSection = (parentId: number): boolean => {
+    if (!resultado) return false;
+    
+    const sectionItems = resultado.items.filter((item) => item.idPai === parentId);
+    if (sectionItems.length === 0) return false;
+    
+    // Regra EF: Foto OU comentário obrigatório para cada item
+    return sectionItems.every((item) => {
+      const formItem = formData[item.id];
+      const hasComment = formItem?.comentario && formItem.comentario.trim().length > 0;
+      const hasImages = formItem?.imagens && formItem.imagens.length > 0;
+      
+      return hasComment || hasImages;
+    });
+  };
+
+  // NOVO: Função para obter estado visual da seção
+  const getSectionStateInfo = (parentId: number) => {
+    const stateData = sectionStates[parentId];
+    if (!stateData) return { canEdit: true, buttonText: 'Enviar', buttonStyle: styles.submitButton, state: 'RASCUNHO' as FormState };
+    
+    switch (stateData.state) {
+      case 'RASCUNHO':
+        return { 
+          canEdit: true, 
+          buttonText: 'Enviar', 
+          buttonStyle: styles.submitButton,
+          isValid: canSubmitSection(parentId),
+          state: 'RASCUNHO' as FormState
+        };
+      case 'ENVIADO':
+        return { 
+          canEdit: false, 
+          buttonText: 'Enviando...', 
+          buttonStyle: styles.submitButtonSending,
+          isValid: true,
+          state: 'ENVIADO' as FormState
+        };
+      case 'TRAVADO':
+        return { 
+          canEdit: false, 
+          buttonText: 'Enviado', 
+          buttonStyle: styles.submitButtonSent,
+          isValid: true,
+          state: 'TRAVADO' as FormState
+        };
+      default:
+        return { canEdit: true, buttonText: 'Enviar', buttonStyle: styles.submitButton, state: 'RASCUNHO' as FormState };
+    }
+  };
 
   // Função para criar respostas da seção
   const createSectionResponses = (parentId: number) => {
@@ -249,7 +337,15 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         );
       }
 
-      setSubmittedItems((prev) => [...prev, parentId]);
+      // NOVO: Atualizar estado EF para ENVIADO
+      setSectionStates(prev => ({
+        ...prev,
+        [parentId]: { 
+          state: 'ENVIADO', 
+          submittedAt: new Date() 
+        }
+      }));
+
       logQueue('adicionado', `procedimento_${orderServiceId}_${parentId}`, 'pendente');
       logSuccess('Procedimento', 'Dados salvos offline', { orderServiceId, parentId });
       
@@ -271,6 +367,16 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   const handleSectionSubmit = async (parentId: number) => {
     if (!resultado) return;
 
+    // NOVO: Validar se pode enviar
+    if (!canSubmitSection(parentId)) {
+      Alert.alert(
+        'Campos Obrigatórios',
+        'Para cada item é obrigatório ter uma foto OU um comentário preenchido.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
     try {
       const respostas = createSectionResponses(parentId);
       
@@ -278,6 +384,15 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         Alert.alert('Aviso', 'Nenhuma resposta para enviar nesta seção.');
         return;
       }
+
+      // NOVO: Atualizar estado para ENVIADO
+      setSectionStates(prev => ({
+        ...prev,
+        [parentId]: { 
+          state: 'ENVIADO', 
+          submittedAt: new Date() 
+        }
+      }));
 
       logForm('enviando', 'procedimento_secao', { 
         orderServiceId, 
@@ -293,12 +408,28 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
       // Se estiver online, tentar enviar normalmente
       await enviarRespostasQuiz(orderServiceId, respostas);
-      setSubmittedItems((prev) => [...prev, parentId]);
+      
+      // NOVO: Atualizar estado para TRAVADO após sucesso
+      setSectionStates(prev => ({
+        ...prev,
+        [parentId]: { 
+          state: 'TRAVADO', 
+          submittedAt: prev[parentId]?.submittedAt,
+          lockedAt: new Date()
+        }
+      }));
+
       logSuccess('Procedimento', 'Dados enviados online', { orderServiceId, parentId });
       
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('Procedimento', 'Erro ao enviar dados', { orderServiceId, parentId, error: errorMessage });
+      
+      // NOVO: Voltar para RASCUNHO em caso de erro
+      setSectionStates(prev => ({
+        ...prev,
+        [parentId]: { state: 'RASCUNHO' }
+      }));
       
       // Se falhou online, tentar salvar offline
       if (isOnline) {
@@ -318,28 +449,109 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     }
   };
 
-    const handleImageUpload = (itemId: number, imagemUri: string) => {
-        console.log("Upload de imagem:", { itemId, imagemUri });
-        setPerguntaImagens((prev) => [
-            ...prev.filter((img) => img.idPergunta !== itemId),
-            { idPergunta: itemId, imagemUri },
-        ]);
-        console.log("Estado atualizado de perguntaImagens após upload:", perguntaImagens);
-    };
+  const handleImageUpload = (itemId: number, imagemUri: string) => {
+    console.log("Upload de imagem:", { itemId, imagemUri });
+    
+    // NOVO: Atualizar perguntaImagens (para renderização) - ADICIONAR à lista existente
+    setPerguntaImagens((prev) => [
+      ...prev,  // Manter todas as imagens existentes
+      { idPergunta: itemId, imagemUri },  // Adicionar a nova
+    ]);
+    
+    // NOVO: Atualizar formData com a nova imagem
+    setFormData((prev) => {
+      const currentItem = prev[itemId] || { comentario: '', imagens: [] };
+      const newImagens = [...(currentItem.imagens || []), imagemUri];
+      
+      return {
+        ...prev,
+        [itemId]: {
+          ...currentItem,
+          imagens: newImagens
+        }
+      };
+    });
+    
+    console.log("Estado atualizado de perguntaImagens após upload:", perguntaImagens);
+  };
 
-    const handleImageDelete = (itemId: number, imageUri: string) => {
-        console.log("Deletando imagem:", { itemId, imageUri });
-        setPerguntaImagens((prevPerguntaImagens) =>
-            prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imageUri && pergunta.idPergunta === itemId)
-        );
-        console.log("Estado atualizado de perguntaImagens após deleção:", perguntaImagens);
-    };
+  const handleImageDelete = (itemId: number, imageUri: string) => {
+    console.log("=== DEBUG DELETE ===");
+    console.log("Deletando imagem:", { itemId, imageUri });
+    console.log("formData ANTES:", JSON.stringify(formData[itemId], null, 2));
+    
+    // NOVO: Atualizar perguntaImagens (para renderização)
+    setPerguntaImagens((prevPerguntaImagens) =>
+      prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imageUri && pergunta.idPergunta === itemId)
+    );
+    
+    // NOVO: Atualizar formData removendo a imagem
+    setFormData((prev) => {
+      const currentItem = prev[itemId];
+      if (!currentItem) {
+        console.log("Item não encontrado no formData");
+        return prev;
+      }
+      
+      const newImagens = (currentItem.imagens || []).filter(img => img !== imageUri);
+      console.log("Imagens ANTES:", currentItem.imagens);
+      console.log("Imagens DEPOIS:", newImagens);
+      
+      const newFormData = {
+        ...prev,
+        [itemId]: {
+          ...currentItem,
+          imagens: newImagens
+        }
+      };
+      
+      console.log("formData DEPOIS:", JSON.stringify(newFormData[itemId], null, 2));
+      return newFormData;
+    });
+    
+    console.log("=== FIM DEBUG DELETE ===");
+  };
 
-    const renderItems = (parentId: number) => {
+  // NOVO: Função para renderizar validação visual
+  const renderValidationIndicator = (itemId: number) => {
+    const formItem = formData[itemId];
+    const hasComment = formItem?.comentario && formItem.comentario.trim().length > 0;
+    const hasImages = formItem?.imagens && formItem.imagens.length > 0;
+    const isValid = hasComment || hasImages;
+    
+    if (!isValid) {
+      return (
+        <Text style={styles.validationError}>
+          ⚠️ Foto OU comentário obrigatório
+        </Text>
+      );
+    }
+    
+    return null;
+  };
+
+  // NOVO: Função para obter imagens de um item específico
+  const getItemImages = (itemId: number): string[] => {
+    const formItem = formData[itemId];
+    const images = formItem?.imagens || [];
+    console.log(`getItemImages(${itemId}):`, images);
+    return images;
+  };
+
+  // NOVO: Forçar re-render quando formData mudar
+  useEffect(() => {
+    console.log("formData mudou, forçando re-render");
+  }, [formData]);
+
+  // REMOVIDO: Função para renderizar galeria de fotos de um item (não é mais necessária)
+
+  const renderItems = (parentId: number) => {
     if (!resultado) return null;
     
     const parentItems = resultado.items.filter((item) => item.idPai === parentId);
     if (parentItems.length === 0) return null;
+
+    const sectionState = getSectionStateInfo(parentId);
 
     return (
       <View style={styles.itemContainer}>
@@ -347,10 +559,15 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
           <View key={item.id} style={styles.item}>
             <Text style={styles.question}>{item.pergunta}</Text>
             <TextInput
-              style={styles.input}
+              style={[
+                styles.input,
+                !sectionState.canEdit && styles.inputDisabled
+              ]}
               placeholder="Digite um comentário"
               value={formData[item.id]?.comentario || ''}
               onChangeText={(text) => {
+                if (!sectionState.canEdit) return; // Bloquear edição se travado
+                
                 const newFormData = {
                   ...formData,
                   [item.id]: { ...formData[item.id], comentario: text },
@@ -369,14 +586,34 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 }
               }}
               multiline
+              editable={sectionState.canEdit}
             />
+            
+            {/* NOVO: Indicador de validação */}
+            {renderValidationIndicator(item.id)}
+            
             <ImageUploader
-              imagensUris={perguntaImagens
-                .filter((p) => p.idPergunta === item.id)
-                .map((p) => p.imagemUri || '')}
-              onUpload={(imageUri: string) => handleImageUpload(item.id, imageUri)}
-              onDelete={(imageUri: string) => handleImageDelete(item.id, imageUri)}
+              imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === item.id).map((pergunta) => pergunta.imagemUri || '')}
+              onUpload={(imageUri: string) => {
+                if (!sectionState.canEdit) return; // Bloquear upload se travado
+                handleImageUpload(item.id, imageUri);
+              }}
+              onDelete={(imageUri: string) => {
+                if (!sectionState.canEdit) return; // Bloquear delete se travado
+                handleImageDelete(item.id, imageUri);
+              }}
             />
+
+            {/* NOVO: Debug do que está sendo passado */}
+            {(() => {
+              console.log(`DEBUG: ImageUploader para item ${item.id}:`, {
+                imagensUris: getItemImages(item.id),
+                canEdit: sectionState.canEdit
+              });
+              return null;
+            })()}
+
+            {/* REMOVIDO: Galeria de fotos duplicada */}
           </View>
         ))}
       </View>
@@ -392,28 +629,43 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   return (
     <View style={styles.container}>
       {resultado.items
-        .filter((item) => item.idPai === null && item.id !== 1 && item.id !== 6)
-        .map((parent) => (
-          <View key={parent.id} style={styles.section}>
-            <Text style={styles.sectionTitle}>{parent.pergunta}</Text>
-            {renderItems(parent.id)}
-            <TouchableOpacity
-              style={styles.submitButton}
-              onPress={() => handleSectionSubmit(parent.id)}
-              disabled={submittedItems.includes(parent.id)}
-            >
-              <Text style={styles.submitButtonText}>
-                {submittedItems.includes(parent.id) ? 'Enviado' : 'Enviar'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ))}
+        .filter((item) => item.idPai === null)
+        .map((parent) => {
+          const sectionState = getSectionStateInfo(parent.id);
+          
+          return (
+            <View key={parent.id} style={styles.section}>
+              <Text style={styles.sectionTitle}>{parent.pergunta}</Text>
+              {renderItems(parent.id)}
+              
+              {/* NOVO: Botão com estados EF */}
+              <TouchableOpacity
+                style={[
+                  sectionState.buttonStyle,
+                  !sectionState.isValid && styles.submitButtonDisabled
+                ]}
+                onPress={() => handleSectionSubmit(parent.id)}
+                disabled={!sectionState.canEdit || !sectionState.isValid}
+              >
+                <Text style={styles.submitButtonText}>
+                  {sectionState.buttonText}
+                </Text>
+              </TouchableOpacity>
+              
+              {/* NOVO: Indicador de estado */}
+              {sectionState.state === 'TRAVADO' && (
+                <View style={styles.stateIndicator}>
+                  <Text style={styles.stateIndicatorText}>
+                    ✅ Formulário enviado e travado
+                  </Text>
+                </View>
+              )}
+            </View>
+          );
+        })}
     </View>
   );
 };
-
-
-
 
 const styles = StyleSheet.create({
   container: {
@@ -458,8 +710,34 @@ const styles = StyleSheet.create({
     minHeight: 80,
     textAlignVertical: 'top',
   },
+  inputDisabled: {
+    backgroundColor: '#f5f5f5',
+    color: '#999',
+  },
   submitButton: {
     backgroundColor: colors.primary,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  submitButtonDisabled: {
+    backgroundColor: '#ccc',
+    opacity: 0.6,
+  },
+  submitButtonSending: {
+    backgroundColor: '#ffa500', // Laranja para "enviando"
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  submitButtonSent: {
+    backgroundColor: '#28a745', // Verde para "enviado"
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 8,
@@ -472,6 +750,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
+  validationError: {
+    color: '#dc3545', // Vermelho para erro
+    fontSize: 12,
+    marginBottom: 8,
+    fontStyle: 'italic',
+  },
+  stateIndicator: {
+    backgroundColor: '#d4edda', // Verde claro para sucesso
+    padding: 10,
+    borderRadius: 5,
+    marginTop: 10,
+    alignItems: 'center',
+  },
+  stateIndicatorText: {
+    color: '#155724', // Verde escuro para texto
+    fontSize: 14,
+    fontWeight: '500',
+  },
+
 });
 
 export default Procedimento;
