@@ -56,6 +56,7 @@ export const fetchQuizData = async (): Promise<QuizApiResponse> => {
   }
 };
 
+// FUNÇÃO GENÉRICA - Mantida para compatibilidade (será removida futuramente)
 export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
   try {
     // Requisição GET para a rota especificada
@@ -83,6 +84,163 @@ export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
     }
     
     throw new Error('Erro ao buscar as imagens do quiz');
+  }
+};
+
+// NOVA FUNÇÃO ESPECÍFICA PARA PROCEDIMENTOS
+export const fetchProcedimentoQuestions = async (): Promise<QuizImagesResponse> => {
+  try {
+    console.log('🚀 [fetchProcedimentoQuestions] Buscando perguntas específicas de Procedimentos...');
+    
+    // Requisição GET para a rota especificada
+    const response = await api.get<QuizImagesResponse>(`/quizReports/all?PageNumber=1&PageSize=40`);
+    const allQuizData = response.data;
+    
+    console.log('🔍 [fetchProcedimentoQuestions] Dados brutos recebidos:', {
+      totalItems: allQuizData.items?.length || 0,
+      sampleItems: allQuizData.items?.slice(0, 5).map(item => ({
+        id: item.id,
+        idPai: item.idPai,
+        pergunta: item.pergunta?.substring(0, 50) + '...'
+      }))
+    });
+    
+    // FILTRO: Excluir Comissionamento (IdPai: 1, 6 e Id: 1, 6)
+    const procedimentoItems = allQuizData.items?.filter(item => {
+      const isComissionamento = 
+        item.idPai === 1 || 
+        item.idPai === 6 || 
+        item.id === 1 || 
+        item.id === 6;
+      
+      if (isComissionamento) {
+        console.log('🚫 [fetchProcedimentoQuestions] EXCLUINDO item Comissionamento:', {
+          id: item.id,
+          idPai: item.idPai,
+          pergunta: item.pergunta?.substring(0, 50) + '...'
+        });
+      }
+      
+      return !isComissionamento; // Retorna apenas o que NÃO é Comissionamento
+    }) || [];
+    
+    const procedimentoData = {
+      ...allQuizData,
+      items: procedimentoItems
+    };
+    
+    // Salva no cache offline para uso futuro
+    await OfflineQuizService.saveQuizImages(procedimentoData);
+    
+    console.log('✅ [fetchProcedimentoQuestions] Perguntas de Procedimentos filtradas:', {
+      totalItems: allQuizData.items?.length || 0,
+      procedimentoItems: procedimentoItems.length,
+      excludedItems: (allQuizData.items?.length || 0) - procedimentoItems.length,
+      timestamp: new Date().toISOString()
+    });
+    
+    // Log dos itens que foram incluídos
+    console.log('📋 [fetchProcedimentoQuestions] Itens incluídos (Procedimentos):', 
+      procedimentoItems.map(item => ({
+        id: item.id,
+        idPai: item.idPai,
+        pergunta: item.pergunta?.substring(0, 50) + '...'
+      }))
+    );
+    
+    return procedimentoData;
+  } catch (error) {
+    console.log('❌ [fetchProcedimentoQuestions] Erro online, tentando carregar do cache offline...');
+    
+    // Se falhar online, tenta carregar do cache offline
+    const cachedQuizImages = await OfflineQuizService.getQuizImages();
+    if (cachedQuizImages) {
+      console.log('📱 [fetchProcedimentoQuestions] Perguntas carregadas do cache offline:', {
+        imagesCount: cachedQuizImages.items?.length || 0
+      });
+      
+      // Aplicar o mesmo filtro no cache offline
+      const procedimentoItems = cachedQuizImages.items?.filter(item => {
+        const isComissionamento = 
+          item.idPai === 1 || 
+          item.idPai === 6 || 
+          item.id === 1 || 
+          item.id === 6;
+        
+        return !isComissionamento;
+      }) || [];
+      
+      return {
+        ...cachedQuizImages,
+        items: procedimentoItems
+      };
+    }
+    
+    throw new Error('Erro ao buscar as perguntas de Procedimentos');
+  }
+};
+
+// NOVA FUNÇÃO ESPECÍFICA PARA COMISSIONAMENTO
+export const fetchComissionamentoQuestions = async (): Promise<QuizImagesResponse> => {
+  try {
+    console.log('🚀 [fetchComissionamentoQuestions] Buscando perguntas específicas de Comissionamento...');
+    
+    // Requisição GET para a rota especificada
+    const response = await api.get<QuizImagesResponse>(`/quizReports/all?PageNumber=1&PageSize=40`);
+    const allQuizData = response.data;
+    
+    // FILTRO: Apenas Comissionamento (IdPai: 1, 6 e Id: 1, 6)
+    const comissionamentoItems = allQuizData.items?.filter(item => {
+      const isComissionamento = 
+        item.idPai === 1 || 
+        item.idPai === 6 || 
+        item.id === 1 || 
+        item.id === 6;
+      
+      return isComissionamento; // Retorna apenas o que É Comissionamento
+    }) || [];
+    
+    const comissionamentoData = {
+      ...allQuizData,
+      items: comissionamentoItems
+    };
+    
+    console.log('✅ [fetchComissionamentoQuestions] Perguntas de Comissionamento filtradas:', {
+      totalItems: allQuizData.items?.length || 0,
+      comissionamentoItems: comissionamentoItems.length,
+      excludedItems: (allQuizData.items?.length || 0) - comissionamentoItems.length,
+      timestamp: new Date().toISOString()
+    });
+    
+    return comissionamentoData;
+  } catch (error) {
+    console.log('❌ [fetchComissionamentoQuestions] Erro online, tentando carregar do cache offline...');
+    
+    // Se falhar online, tenta carregar do cache offline
+    const cachedQuizImages = await OfflineQuizService.getQuizImages();
+    if (cachedQuizImages) {
+      console.log('📱 [fetchComissionamentoQuestions] Perguntas carregadas do cache offline:', {
+        imagesCount: cachedQuizImages.items?.length || 0
+      });
+      
+      // Aplicar o mesmo filtro no cache offline
+      const comissionamentoItems = cachedQuizImages.items?.filter(item => {
+        const isComissionamento = 
+          item.idPai === 1 || 
+          item.idPai === 6 || 
+          item.id === 1 || 
+          item.id === 6;
+        
+        return isComissionamento;
+      }) || [];
+      
+      return {
+        ...cachedQuizImages,
+        items: comissionamentoItems
+      };
+    }
+    
+    throw new Error('Erro ao buscar as perguntas de Comissionamento');
   }
 };
 

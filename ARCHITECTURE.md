@@ -145,13 +145,40 @@ src/services/
 ├── authService.ts           # Serviço de autenticação
 ├── connectivityService.ts   # Serviço de conectividade
 ├── orderService.ts          # Serviço de ordens
-├── quizService.ts           # Serviço de questionários
+├── quizService.ts           # Serviço de questionários (ORGANIZADO POR FORMULÁRIO)
+│   ├── fetchQuizData()      # Formulário de Ordem (tabela Quiz)
+│   ├── fetchProcedimentoQuestions() # Procedimentos (filtro QuizReports)
+│   └── fetchComissionamentoQuestions() # Comissionamento (filtro QuizReports)
 ├── responseService.ts       # Serviço de respostas
 ├── quizResponseService.ts   # Respostas de questionários
 ├── offlineImageService.ts   # Serviço de imagens offline
 ├── offlineOrderService.ts   # Serviço de ordens offline
 ├── offlineQuizService.ts    # Serviço de questionários offline
 ├── offlineResponseService.ts # Serviço de respostas offline
+```
+
+### **2. Organização dos Serviços por Formulário**
+**Para evitar conflitos e mistura de dados, os serviços estão organizados por formulário:**
+
+#### **Formulário de Ordem:**
+- **Tabela:** `Quiz`
+- **Função:** `fetchQuizData()`
+- **Respostas:** `QuizResponse`
+- **Imagens:** `QuizResponseImagens`
+
+#### **Procedimentos:**
+- **Tabela:** `QuizReports` (filtrado)
+- **Função:** `fetchProcedimentoQuestions()`
+- **Filtro:** Exclui `IdPai: 1, 6` e `Id: 1, 6`
+- **Respostas:** `QuizReportResponse`
+- **Imagens:** `QuizReportResponseImage`
+
+#### **Comissionamento:**
+- **Tabela:** `QuizReports` (filtrado)
+- **Função:** `fetchComissionamentoQuestions()`
+- **Filtro:** Apenas `IdPai: 1, 6` e `Id: 1, 6`
+- **Respostas:** `QuizReportResponse`
+- **Estrutura:** Selects (sem upload de imagens)
 ├── sessionManager.ts        # Gestor de sessões
 ├── syncService.ts           # Serviço de sincronização
 ├── tokenService.ts          # Gestor de tokens

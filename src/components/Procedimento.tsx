@@ -7,7 +7,7 @@ import ImageUploader from './ImageUploader';
 import { ProcedimentoProps, QuizImageItem, PerguntaImagem } from '../types/interfaces/ProcedimentoInterfaces';
 import { Response } from '../types/interfaces/ResponseInterface';
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
-import { fetchQuizImages, fetchQuizImageUrl } from '../services/quizService';
+import { fetchProcedimentoQuestions, fetchQuizImageUrl } from '../services/quizService';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import OfflineResponseService from '../services/offlineResponseService';
 import { useSmartCache } from '../hooks/useSmartCache';
@@ -42,22 +42,23 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     updateCache,
     syncWithDatabase,
     saveData,
-    refresh
+    refresh,
+    clearCache
   } = useSmartCache<ProcedimentoData>(
-    {
-      key: `procedimento_${orderServiceId}`,
-      version: '1.0.0',
-      ttl: 300000, // 5 minutos
-      autoSync: false // Sincronização manual
-    },
+          {
+        key: `procedimento_${orderServiceId}`,
+        version: '1.0.1', // NOVA VERSÃO para forçar limpeza do cache
+        ttl: 300000, // 5 minutos
+        autoSync: false // Sincronização manual
+      },
     // Função para buscar do banco
     async () => {
       logForm('carregando', 'procedimento', { orderServiceId });
       
-      try {
-        // Carrega os dados das perguntas
-        const data = await fetchQuizImages();
-        const items = data.items || [];
+              try {
+          // Carrega os dados das perguntas ESPECÍFICAS de Procedimentos
+          const data = await fetchProcedimentoQuestions();
+          const items = data.items || [];
 
         // Buscar respostas previamente enviadas
         const responses: Response[] = await fetchQuizResponsesProcedimento(orderServiceId);
@@ -135,9 +136,9 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             {}
           );
 
-          // Buscar dados do quiz do cache offline
-          const data = await fetchQuizImages();
-          const items = data.items || [];
+                      // Buscar dados do quiz do cache offline
+            const data = await fetchProcedimentoQuestions();
+            const items = data.items || [];
 
           return {
             items,
@@ -162,6 +163,9 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   
   // NOVO: Estados EF para cada seção
   const [sectionStates, setSectionStates] = useState<Record<number, FormStateData>>({});
+  
+  // NOVO: Flag para controlar se já inicializou os estados
+  const [statesInitialized, setStatesInitialized] = useState(false);
   
   // Hook para modo offline
   const { saveOffline, isOnline } = useOfflineMode();
@@ -194,31 +198,80 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       setFormData(newFormData);
       setPerguntaImagens(newPerguntaImagens);
       
-      // Inicializar estados EF para cada seção
-      const initialStates: Record<number, FormStateData> = {};
-      resultado.items
-        .filter((item) => item.idPai === null)
-        .forEach((parent) => {
-          initialStates[parent.id] = { state: 'RASCUNHO' };
-        });
-      setSectionStates(initialStates);
+      // NOVO: Inicializar estados EF baseado nas respostas existentes (APENAS NO CARREGAMENTO)
+      // Só inicializa se ainda não foi inicializado
+      if (!statesInitialized) {
+        const initialStates: Record<number, FormStateData> = {};
+        resultado.items
+          .filter((item) => item.idPai === null)
+          .forEach((parent) => {
+            // Verificar se TODOS os itens desta seção têm respostas DO BANCO
+            const sectionItems = resultado.items.filter((item) => item.idPai === parent.id);
+            const allItemsHaveResponses = sectionItems.every((item) => {
+              // CORREÇÃO: Só considerar como "enviado" se veio do banco (não do cache local)
+              const hasResponse = newFormData[item.id]?.comentario && newFormData[item.id].comentario.trim().length > 0;
+              // TODO: Implementar verificação se veio do banco vs cache local
+              // Por enquanto, sempre considerar como RASCUNHO para evitar bloqueio indevido
+              return false; // Forçar RASCUNHO até implementar verificação correta
+            });
+            
+            // Se todos têm respostas → ENVIADO, senão → RASCUNHO
+            initialStates[parent.id] = { 
+              state: allItemsHaveResponses ? 'TRAVADO' : 'RASCUNHO' 
+            };
+            
+            // DEBUG: Log do estado da seção
+            console.log(`🔍 [ESTADO SECAO] ${parent.pergunta}:`, {
+              totalItems: sectionItems.length,
+              itemsWithResponses: sectionItems.filter(item => 
+                newFormData[item.id]?.comentario && newFormData[item.id].comentario.trim().length > 0
+              ).length,
+              allItemsHaveResponses,
+              finalState: allItemsHaveResponses ? 'TRAVADO' : 'RASCUNHO'
+            });
+          });
+        
+        setSectionStates(initialStates);
+        setStatesInitialized(true);
+        console.log('🆕 [ESTADO] Inicializando estados pela primeira vez');
+      } else {
+        console.log('🔒 [ESTADO] Estados já inicializados, mantendo estados manuais');
+      }
     }
-  }, [resultado]);
+  }, [resultado, statesInitialized]);
 
   // Adicionar listener de sincronização
   useEffect(() => {
     const componentId = `Procedimento_${orderServiceId}`;
     
-    // Função de sincronização que será chamada pelo header
+    // NOVO: Função de sincronização completa que será chamada pelo header
     const syncCallback = async () => {
       logForm('sincronização', 'procedimento', { orderServiceId, trigger: 'header' });
       try {
-        // Atualizar cache com dados do banco
+        console.log('🔄 [SYNC] Iniciando sincronização completa...');
+        
+        // 1. LIMPAR todo o cache
+        console.log('🗑️ [SYNC] Limpando cache...');
+        await clearCache();
+        
+        // 2. RESETAR estados para permitir nova inicialização
+        console.log('🔄 [SYNC] Resetando estados...');
+        setStatesInitialized(false);
+        setSectionStates({});
+        
+        // 3. CHAMAR APIs e preencher forms
+        console.log('📡 [SYNC] Buscando dados do banco...');
         await refresh();
+        
+        // 4. PREENCHER cache com dados do banco
+        console.log('💾 [SYNC] Cache atualizado com dados do banco');
+        
         logForm('sincronizado', 'procedimento', { orderServiceId });
+        console.log('✅ [SYNC] Sincronização completa finalizada');
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
         logError('Procedimento', 'Erro na sincronização', { orderServiceId, error: errorMessage });
+        console.error('❌ [SYNC] Erro na sincronização:', errorMessage);
       }
     };
 
@@ -593,7 +646,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             {renderValidationIndicator(item.id)}
             
             <ImageUploader
-              imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === item.id).map((pergunta) => pergunta.imagemUri || '')}
+              imagensUris={getItemImages(item.id)}
               onUpload={(imageUri: string) => {
                 if (!sectionState.canEdit) return; // Bloquear upload se travado
                 handleImageUpload(item.id, imageUri);

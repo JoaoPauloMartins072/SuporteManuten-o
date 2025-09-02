@@ -19,15 +19,18 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
       formData.append("QuizReportId", resposta.quizReportId.toString());
       formData.append("Observacao", resposta.observacao || '');
 
-      resposta.arquivos.forEach((uri: string, index: number) => {
-        const newImageUri = "file://" + uri.split("file:/").join("");
-        formData.append('Arquivos', {
-          uri: newImageUri,
-          type: mime.getType(newImageUri) || 'application/octet-stream',
-          name: newImageUri.split("/").pop(),
-        } as any);
-        console.log("Adicionando arquivo ao FormData:", uri);
-      });
+      // CORREÇÃO: Só processar arquivos se existirem
+      if (resposta.arquivos && resposta.arquivos.length > 0) {
+        resposta.arquivos.forEach((uri: string, index: number) => {
+          const newImageUri = "file://" + uri.split("file:/").join("");
+          formData.append('Arquivos', {
+            uri: newImageUri,
+            type: mime.getType(newImageUri) || 'application/octet-stream',
+            name: newImageUri.split("/").pop(),
+          } as any);
+          console.log("Adicionando arquivo ao FormData:", uri);
+        });
+      }
 
       const response = await api.post('/quizReportResponses/create', formData, {
         headers: {
