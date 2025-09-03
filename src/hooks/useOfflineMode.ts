@@ -95,6 +95,13 @@ export const useOfflineMode = () => {
   const syncData = useCallback(async () => {
     try {
       logQueue('sincronização', 'iniciada', 'processando');
+      
+      // Verificar se o SyncService está inicializado
+      if (!syncService.isInitialized) {
+        console.log('🔄 [SYNC] Inicializando SyncService...');
+        await syncService.initialize();
+      }
+      
       await syncService.syncAll({ type: 'manual', timestamp: Date.now() });
       await checkPendingItems();
       logQueue('sincronização', 'concluída', 'sucesso');

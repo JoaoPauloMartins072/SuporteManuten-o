@@ -15,15 +15,19 @@ export class DatabaseService {
       
       // Abrir/criar banco
       this.db = await SQLite.openDatabaseAsync('offline_sync.db');
+      console.log('🗄️ [DatabaseService] Banco SQLite aberto');
       
       // Criar tabelas
       await this.createTables();
+      console.log('🗄️ [DatabaseService] Tabelas criadas');
       
       // Criar índices
       await this.createIndexes();
+      console.log('🗄️ [DatabaseService] Índices criados');
       
       // Inicializar metadados
       await this.initializeMetadata();
+      console.log('🗄️ [DatabaseService] Metadados inicializados');
       
       this.isInitialized = true;
       console.log('✅ [DatabaseService] Banco inicializado com sucesso');

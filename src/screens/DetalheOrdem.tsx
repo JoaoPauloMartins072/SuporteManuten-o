@@ -16,6 +16,7 @@ import { useCacheSync } from '../context/CacheSyncContext';
 import FormularioOrdem from '../components/FormularioOrdem';
 import Procedimento from '../components/Procedimento';
 import Comissionamento from '../components/Comissionamento';
+import Assinatura from '../components/Assinatura/Assinatura';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 
 interface DetalheOrdemProps {
@@ -33,6 +34,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     { key: 'formulario', title: 'Formulário de Ordem', icon: 'description' },
     { key: 'comissionamento', title: 'Comissionamento', icon: 'check-circle' },
     { key: 'procedimento', title: 'Procedimentos', icon: 'build' },
+    { key: 'assinatura', title: 'Assinatura', icon: 'edit' },
   ];
 
   const { isOnline, syncData } = useOfflineMode();
@@ -80,6 +82,8 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
 
     return () => subscription?.remove();
   }, []);
+
+
 
   // Carregar detalhes da OS
   useEffect(() => {
@@ -271,6 +275,8 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
         return <Comissionamento orderServiceId={ordemId} />;
       case 2:
         return <Procedimento orderServiceId={ordemId} />;
+      case 3:
+        return <Assinatura orderServiceId={ordemId} />;
       default:
         return <FormularioOrdem orderServiceId={ordemId} />;
     }

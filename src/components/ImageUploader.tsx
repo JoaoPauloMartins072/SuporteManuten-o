@@ -24,11 +24,11 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
 
   // NOVO: Log para debug das props
   useEffect(() => {
-    console.log("=== DEBUG IMAGEUPLOADER PROPS ===");
-    console.log("imagensUris recebidas:", imagensUris);
-    console.log("onUpload:", typeof onUpload);
-    console.log("onDelete:", typeof onDelete);
-    console.log("=== FIM DEBUG IMAGEUPLOADER PROPS ===");
+    // console.log("=== DEBUG IMAGEUPLOADER PROPS ==="); // Log removido
+    // console.log("imagensUris recebidas:", imagensUris); // Log removido
+    // console.log("onUpload:", typeof onUpload); // Log removido
+    // console.log("onDelete:", typeof onDelete); // Log removido
+    // console.log("=== FIM DEBUG IMAGEUPLOADER PROPS ==="); // Log removido
   }, [imagensUris, onUpload, onDelete]);
 
   // REMOVIDO: useEffect que sincronizava imageUris com imagensUris
@@ -38,19 +38,16 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
         console.error("URI inválida capturada:", uri);
         return;
     }
-    console.log("Imagem capturada:", uri);
+    console.log("📸 Imagem capturada");
     // REMOVIDO: setImageUris((prev) => [...prev, uri]);
     onUpload(uri); // Chama diretamente o pai
     setIsCameraOpen(false);
 };
 
   const handlePhotoDeleted = (uri: string) => {
-    console.log("=== DEBUG IMAGEUPLOADER DELETE ===");
-    console.log("Deletando imagem:", uri);
-    console.log("imagensUris antes:", imagensUris);
+    console.log("🗑️ Deletando foto");
     // REMOVIDO: setImageUris((prev) => prev.filter((item) => item !== uri))
     onDelete(uri); // Chama diretamente o pai
-    console.log("=== FIM DEBUG IMAGEUPLOADER DELETE ===");
   }
 
   const openCamera = () => setIsCameraOpen(true);

@@ -64,12 +64,12 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           responses: savedResponses
         });
 
-        // Salvar no cache offline automaticamente
-        logCache('salvando', 'comissionamento_respostas', { 
+        // Comissionamento não precisa salvar no cache offline (é um objeto, não array)
+        logCache('comissionamento_respostas', 'comissionamento_respostas', { 
           orderServiceId, 
-          responsesCount: savedResponses ? Object.keys(savedResponses).length : 0 
+          responsesCount: savedResponses ? Object.keys(savedResponses).length : 0,
+          note: 'Comissionamento usa formato de objeto, não array'
         });
-        await OfflineResponseService.saveResponses(orderServiceId, savedResponses);
 
         // Formatar respostas
         const formData = savedResponses || {};
