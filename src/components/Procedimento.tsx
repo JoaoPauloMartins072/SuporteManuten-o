@@ -20,7 +20,7 @@ type FormState = 'RASCUNHO' | 'ENVIADO' | 'TRAVADO';
 // Interface para dados do cache
 interface ProcedimentoData {
   items: QuizImageItem[];
-  formData: Record<number, { comentario?: string; imagens?: string[] }>;
+  formData: Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>;
   perguntaImagens: PerguntaImagem[];
 }
 
@@ -31,11 +31,64 @@ interface FormStateData {
   lockedAt?: Date;
 }
 
+// Funções utilitárias extraídas
+const formatResponsesToFormData = (responses: Response[]): Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }> => {
+  return responses.reduce<Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>>(
+    (acc, response: Response) => {
+      acc[response.quizReportId] = {
+        comentario: response.observacao || undefined,
+        imagens: response.imagens?.map((img) => String(img.id)) || [],
+        createdAt: response.createdAt,
+        updatedAt: response.updatedAt,
+      };
+      return acc;
+    },
+    {}
+  );
+};
+
+const loadImagesFromResponses = async (responses: Response[]): Promise<PerguntaImagem[]> => {
+  const fetchImagePromises: Promise<PerguntaImagem>[] = responses.flatMap((response: Response) =>
+    response.imagens?.map(async (image) => {
+      try {
+        const imagemUri = await fetchQuizImageUrl(String(image.id));
+        return { idPergunta: response.quizReportId, imagemUri };
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+        logError('Procedimento', `Erro ao carregar imagem ${image.id}`, { error: errorMessage });
+        return { idPergunta: response.quizReportId, imagemUri: '' };
+      }
+    }) || []
+  );
+  return Promise.all(fetchImagePromises);
+};
+
+const initializeSectionStates = (items: QuizImageItem[], formData: Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>): Record<number, FormStateData> => {
+  const initialStates: Record<number, FormStateData> = {};
+  
+  items
+    .filter((item) => item.idPai === null)
+    .forEach((parent) => {
+      const sectionItems = items.filter((item) => item.idPai === parent.id);
+      const allItemsHaveResponses = sectionItems.every((item) => {
+        const comentario = formData[item.id]?.comentario;
+        const hasResponse = comentario && comentario.trim().length > 0;
+        return hasResponse;
+      });
+      
+      initialStates[parent.id] = { 
+        state: allItemsHaveResponses ? 'TRAVADO' : 'RASCUNHO' 
+      };
+    });
+    
+  return initialStates;
+};
+
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   // Sistema de cache inteligente
   // REMOVIDO: Sistema de cache - carregar dados diretamente da API
-  const [resultado, setResultado] = useState<ProcedimentoData>({ items: [], formData: {} });
-    const [loading, setLoading] = useState(true);
+  const [resultado, setResultado] = useState<ProcedimentoData>({ items: [], formData: {}, perguntaImagens: [] });
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<any>(null);
 
   // Função para carregar dados diretamente da API
@@ -48,42 +101,32 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       const data = await fetchProcedimentoQuestions();
       const items = data.items || [];
 
+      // Console.log personalizado - Array de objetos das perguntas (Form3)
+      console.log('📋 [FORM3 PROCEDIMENTO] Perguntas do banco:', items.map(item => ({
+        id: item.id,
+        pergunta: item.pergunta,
+        idPai: item.idPai
+      })));
+
                 // Buscar respostas previamente enviadas
                 const responses: Response[] = await fetchQuizResponsesProcedimento(orderServiceId);
 
-      // DEBUG: Verificar estrutura real da resposta
-      console.log("🔍 [DEBUG RESPONSE] Estrutura da primeira resposta:", responses[0]);
-      console.log("🔍 [DEBUG RESPONSE] Campos disponíveis:", Object.keys(responses[0] || {}));
+      // Console.log personalizado - Array de objetos das respostas (Form3)
+      console.log('📋 [FORM3 PROCEDIMENTO] Respostas do banco:', responses.map(response => ({
+        quizReportId: response.quizReportId,
+        observacao: response.observacao,
+        imagens: response.imagens?.map(img => img.id) || [],
+        createdAt: response.createdAt,
+        updatedAt: response.updatedAt
+      })));
+
+
       
-      // Formatar respostas
-      const formData = responses.reduce<Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>>(
-                        (acc, response: Response) => {
-                            acc[response.quizReportId] = {
-                                comentario: response.observacao || undefined,
-                                imagens: response.imagens?.map((img) => String(img.id)) || [],
-              createdAt: response.createdAt,
-              updatedAt: response.updatedAt,
-                            };
-                            return acc;
-                        },
-                        {}
-                    );
+      // Formatar respostas usando função utilitária
+      const formData = formatResponsesToFormData(responses);
 
-                    // Pré-carregar URLs das imagens
-                    const fetchImagePromises: Promise<PerguntaImagem>[] = responses.flatMap((response: Response) =>
-                        response.imagens?.map(async (image) => {
-                            try {
-                                const imagemUri = await fetchQuizImageUrl(String(image.id));
-                                return { idPergunta: response.quizReportId, imagemUri };
-                            } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
-            logError('Procedimento', `Erro ao carregar imagem ${image.id}`, { error: errorMessage });
-                                return { idPergunta: response.quizReportId, imagemUri: '' };
-                            }
-                        }) || []
-                    );
-
-      const perguntaImagens = await Promise.all(fetchImagePromises);
+      // Pré-carregar URLs das imagens usando função utilitária
+      const perguntaImagens = await loadImagesFromResponses(responses);
 
       logForm('carregado', 'procedimento', { 
                         orderServiceId,
@@ -97,10 +140,39 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         formData,
         perguntaImagens
       });
+
+      // Console.log personalizado - Array de objetos do cache (Form3)
+      console.log('📱 [FORM3 PROCEDIMENTO] Cache (perguntas e respostas):', {
+        perguntas: items.map(item => ({
+          id: item.id,
+          pergunta: item.pergunta,
+          idPai: item.idPai
+        })),
+        respostas: Object.entries(formData).map(([id, data]) => ({
+          id: parseInt(id),
+          comentario: data.comentario,
+          imagens: data.imagens || [],
+          createdAt: data.createdAt,
+          updatedAt: data.updatedAt
+        })),
+        imagens: perguntaImagens.map(img => ({
+          idPergunta: img.idPergunta,
+          imagemUri: img.imagemUri
+        }))
+      });
+
       setError(null);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('Procedimento', 'Erro ao carregar dados', { orderServiceId, error: errorMessage });
+      
+      // Console.log personalizado - Erro (Form3)
+      console.log('❌ [FORM3 PROCEDIMENTO] Erro ao renderizar conteúdo do backend:', {
+        error: errorMessage,
+        orderServiceId,
+        timestamp: new Date().toISOString()
+      });
+      
       setError(error);
       setResultado({ items: [], formData: {}, perguntaImagens: [] });
             } finally {
@@ -115,7 +187,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
   // Função clearCache (vazia - não há mais cache)
   const clearCache = async () => {
-    console.log('🗑️ [CACHE] Cache removido (sistema desabilitado)');
+    // Cache removido (sistema desabilitado)
   };
 
   // Estados locais para formulário
@@ -142,7 +214,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   // Sincronizar dados quando carregados
   useEffect(() => {
     if (resultado && resultado.items.length > 0) {
-      console.log('🔄 [FORM] Dados carregados, sincronizando...');
+
       
       // Sincronizar formData com perguntaImagens
       const newFormData = { ...resultado.formData };
@@ -161,52 +233,11 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       setFormData(newFormData);
       setPerguntaImagens(newPerguntaImagens);
       
-      // NOVA LÓGICA SIMPLES: Inicializar estados baseado nas respostas do banco
+      // Inicializar estados usando função utilitária
       if (!statesInitialized) {
-        const initialStates: Record<number, FormStateData> = {};
-        resultado.items
-          .filter((item) => item.idPai === null)
-          .forEach((parent) => {
-            // NOVA LÓGICA SIMPLES: Verificar se TODOS os itens desta seção têm respostas
-            const sectionItems = resultado.items.filter((item) => item.idPai === parent.id);
-            const allItemsHaveResponses = sectionItems.every((item) => {
-              // Se tem comentário não vazio, considera que foi enviado
-              const hasResponse = newFormData[item.id]?.comentario && newFormData[item.id].comentario.trim().length > 0;
-              
-              // NOVA LÓGICA: Se tem comentário, considera que foi enviado
-              return hasResponse;
-            });
-            
-            // Se todos têm respostas → TRAVADO, senão → RASCUNHO
-            initialStates[parent.id] = { 
-              state: allItemsHaveResponses ? 'TRAVADO' : 'RASCUNHO' 
-            };
-            
-            console.log(`🔍 [ESTADO SECAO] ${parent.pergunta}:`, {
-              totalItems: sectionItems.length,
-              itemsWithResponses: sectionItems.filter(item => 
-                newFormData[item.id]?.comentario && newFormData[item.id].comentario.trim().length > 0
-              ).length,
-              allItemsHaveResponses,
-              finalState: allItemsHaveResponses ? 'TRAVADO' : 'RASCUNHO'
-            });
-            
-            // DEBUG: Log detalhado do formData para esta seção
-            console.log(`📋 [FORM DATA] Seção ${parent.id}:`, 
-              sectionItems.map(item => ({
-                id: item.id,
-                comentario: newFormData[item.id]?.comentario,
-                createdAt: newFormData[item.id]?.createdAt,
-                updatedAt: newFormData[item.id]?.updatedAt
-              }))
-            );
-          });
-        
+        const initialStates = initializeSectionStates(resultado.items, newFormData);
         setSectionStates(initialStates);
         setStatesInitialized(true);
-        console.log('🆕 [ESTADO] Inicializando estados pela primeira vez');
-                } else {
-        console.log('🔒 [ESTADO] Estados já inicializados, mantendo estados manuais');
       }
     }
   }, [resultado, statesInitialized]);
@@ -219,24 +250,18 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     const syncCallback = async () => {
       logForm('sincronização', 'procedimento', { orderServiceId, trigger: 'header' });
       try {
-        console.log('🔄 [SYNC] Iniciando sincronização...');
-        
         // 1. RESETAR estados para permitir nova inicialização
-        console.log('🔄 [SYNC] Resetando estados...');
         setStatesInitialized(false);
         setSectionStates({});
         
         // 2. RECARREGAR dados diretamente da API
-        console.log('📡 [SYNC] Recarregando dados do banco...');
         await loadData();
-        console.log('✅ [SYNC] Dados recarregados com sucesso');
         
         logForm('sincronizado', 'procedimento', { orderServiceId });
-        console.log('✅ [SYNC] Sincronização completa finalizada');
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
         logError('Procedimento', 'Erro na sincronização', { orderServiceId, error: errorMessage });
-        console.error('❌ [SYNC] Erro na sincronização:', errorMessage);
+
       }
     };
 
@@ -468,7 +493,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     };
 
     const handleImageUpload = (itemId: number, imagemUri: string) => {
-        console.log("📸 Upload de imagem para item:", itemId);
+
     
     // NOVO: Atualizar perguntaImagens (para renderização) - ADICIONAR à lista existente
         setPerguntaImagens((prev) => [
@@ -490,11 +515,11 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       };
     });
     
-        console.log("✅ Imagem adicionada ao item:", itemId);
+
     };
 
     const handleImageDelete = (itemId: number, imageUri: string) => {
-        console.log("🗑️ Deletando imagem do item:", itemId);
+
     
     // NOVO: Atualizar perguntaImagens (para renderização)
         setPerguntaImagens((prevPerguntaImagens) =>
@@ -505,7 +530,6 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     setFormData((prev) => {
       const currentItem = prev[itemId];
       if (!currentItem) {
-        console.log("Item não encontrado no formData");
         return prev;
       }
       
@@ -519,7 +543,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         }
       };
       
-              console.log("✅ Imagem removida do item:", itemId);
+
         return newFormData;
       });
   };
@@ -546,13 +570,13 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   const getItemImages = (itemId: number): string[] => {
     const formItem = formData[itemId];
     const images = formItem?.imagens || [];
-    // console.log(`getItemImages(${itemId}):`, images); // Log removido
+
     return images;
   };
 
   // NOVO: Forçar re-render quando formData mudar
   useEffect(() => {
-    // console.log("formData mudou, forçando re-render"); // Log removido
+
   }, [formData]);
 
   // REMOVIDO: Função para renderizar galeria de fotos de um item (não é mais necessária)
@@ -586,16 +610,16 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
                 };
                 setFormData(newFormData);
                 
-                // Atualizar cache com dados modificados
-                if (resultado) {
-                  updateCache({
-                    ...resultado,
-                    formData: newFormData
-                  });
-                  
-                  // Marcar como pendente para sincronização
-                  markAsPending(`Procedimento_${orderServiceId}`);
-                }
+                // TODO: Implementar atualização de cache quando necessário
+                // if (resultado) {
+                //   updateCache({
+                //     ...resultado,
+                //     formData: newFormData
+                //   });
+                //   
+                //   // Marcar como pendente para sincronização
+                //   markAsPending(`Procedimento_${orderServiceId}`);
+                // }
               }}
               multiline
               editable={sectionState.canEdit}
@@ -618,8 +642,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
             {/* NOVO: Debug do que está sendo passado */}
             {(() => {
-              // console.log(`DEBUG: ImageUploader para item ${item.id}:`, {
-              //   imagensUris: getItemImages(item.id),
+
               //   canEdit: sectionState.canEdit
               // }); // Log removido
               return null;

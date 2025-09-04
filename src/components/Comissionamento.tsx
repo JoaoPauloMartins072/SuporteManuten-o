@@ -11,7 +11,7 @@ import { useOfflineMode } from '../hooks/useOfflineMode';
 import OfflineResponseService from '../services/offlineResponseService';
 import { useSmartCache } from '../hooks/useSmartCache';
 import { useCacheSync } from '../context/CacheSyncContext';
-import { logForm, logCache, logQueue, logError, logSuccess } from '../utils/logging/logger';
+import { logForm, logCache, logError, logSuccess } from '../utils/logging/logger';
 
 // Interface para dados do cache
 interface ComissionamentoData {
@@ -47,6 +47,13 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         logForm('buscando_quiz', 'comissionamento', { orderServiceId });
         const quizData = await fetchQuizImages();
         const items = quizData.items || [];
+
+        // Console.log personalizado - Array de objetos das perguntas (Form2)
+        console.log('📋 [FORM2 COMISSIONAMENTO] Perguntas do banco:', items.map(item => ({
+          id: item.id,
+          pergunta: item.pergunta,
+          idPai: item.idPai
+        })));
         
         logForm('quiz_carregado', 'comissionamento', { 
           orderServiceId, 
@@ -57,6 +64,12 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         // Carrega as respostas do backend
         logForm('buscando_respostas', 'comissionamento', { orderServiceId });
         const savedResponses = await fetchComissionamentoResponses(orderServiceId);
+
+        // Console.log personalizado - Array de objetos das respostas (Form2)
+        console.log('📋 [FORM2 COMISSIONAMENTO] Respostas do banco:', Object.entries(savedResponses || {}).map(([id, resposta]) => ({
+          id: parseInt(id),
+          resposta: resposta
+        })));
         
         logForm('respostas_carregadas', 'comissionamento', { 
           orderServiceId, 
@@ -74,6 +87,19 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         // Formatar respostas
         const formData = savedResponses || {};
 
+        // Console.log personalizado - Array de objetos do cache (Form2)
+        console.log('📱 [FORM2 COMISSIONAMENTO] Cache (perguntas e respostas):', {
+          perguntas: items.map(item => ({
+            id: item.id,
+            pergunta: item.pergunta,
+            idPai: item.idPai
+          })),
+          respostas: Object.entries(formData).map(([id, resposta]) => ({
+            id: parseInt(id),
+            resposta: resposta
+          }))
+        });
+
         logForm('carregado', 'comissionamento', { 
           orderServiceId, 
           questionsCount: items.length,
@@ -87,6 +113,13 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
         logError('Comissionamento', 'Erro ao carregar dados online', { orderServiceId, error: errorMessage });
+
+        // Console.log personalizado - Erro (Form2)
+        console.log('❌ [FORM2 COMISSIONAMENTO] Erro ao renderizar conteúdo do backend:', {
+          error: errorMessage,
+          orderServiceId,
+          timestamp: new Date().toISOString()
+        });
 
         // Se falhar online, carrega do cache offline
         logCache('carregando_offline', 'comissionamento', { orderServiceId });
@@ -255,7 +288,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       }
 
       setSaveStatus(prev => ({ ...prev, [sectionId]: true }));
-      logQueue('adicionado', `comissionamento_${orderServiceId}_${sectionId}`, 'pendente');
+      logCache('adicionado', `comissionamento_${orderServiceId}_${sectionId}`, { status: 'pendente' });
       logSuccess('Comissionamento', 'Dados salvos offline', { orderServiceId, sectionId });
       
       Alert.alert(

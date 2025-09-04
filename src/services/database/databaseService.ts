@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import { DATABASE_SCHEMA, DATABASE_INDEXES, FormRecord, AnswerRecord, AttachmentRecord, OutboxRecord, SyncStateRecord, SyncMetadataRecord } from './schema';
+import { logProcess, logError, logSuccess } from '../../utils/logging/logger';
 
 // Serviço de banco de dados SQLite
 export class DatabaseService {
@@ -11,29 +12,29 @@ export class DatabaseService {
     if (this.isInitialized) return;
 
     try {
-      console.log('🗄️ [DatabaseService] Inicializando banco SQLite...');
+      logProcess('DatabaseService', 'Inicializando banco SQLite');
       
       // Abrir/criar banco
       this.db = await SQLite.openDatabaseAsync('offline_sync.db');
-      console.log('🗄️ [DatabaseService] Banco SQLite aberto');
+      logProcess('DatabaseService', 'Banco SQLite aberto');
       
       // Criar tabelas
       await this.createTables();
-      console.log('🗄️ [DatabaseService] Tabelas criadas');
+      logProcess('DatabaseService', 'Tabelas criadas');
       
       // Criar índices
       await this.createIndexes();
-      console.log('🗄️ [DatabaseService] Índices criados');
+      logProcess('DatabaseService', 'Índices criados');
       
       // Inicializar metadados
       await this.initializeMetadata();
-      console.log('🗄️ [DatabaseService] Metadados inicializados');
+      logProcess('DatabaseService', 'Metadados inicializados');
       
       this.isInitialized = true;
-      console.log('✅ [DatabaseService] Banco inicializado com sucesso');
+      logSuccess('DatabaseService', 'Banco inicializado com sucesso');
       
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao inicializar banco:', error);
+      logError('DatabaseService', 'Erro ao inicializar banco', { error });
       throw error;
     }
   }
@@ -48,7 +49,7 @@ export class DatabaseService {
       try {
         await this.db.execAsync(tableSQL);
       } catch (error) {
-        console.error('❌ [DatabaseService] Erro ao criar tabela:', error);
+        logError('DatabaseService', 'Erro ao criar tabela', { error });
         throw error;
       }
     }
@@ -62,7 +63,7 @@ export class DatabaseService {
       try {
         await this.db.execAsync(indexSQL);
       } catch (error) {
-        console.error('❌ [DatabaseService] Erro ao criar índice:', error);
+        logError('DatabaseService', 'Erro ao criar índice', { error });
         // Não falhar se índice já existir
       }
     }
@@ -115,7 +116,7 @@ export class DatabaseService {
         return result.lastInsertRowId;
       }
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao upsert form:', error);
+      logError('DatabaseService', 'Erro ao upsert form', { error });
       throw error;
     }
   }
@@ -130,7 +131,7 @@ export class DatabaseService {
         [order_service_id, form_type]
       );
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao buscar form:', error);
+      logError('DatabaseService', 'Erro ao buscar form', { error });
       return null;
     }
   }
@@ -145,7 +146,7 @@ export class DatabaseService {
         [order_service_id]
       );
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao buscar forms por OS:', error);
+      logError('DatabaseService', 'Erro ao buscar forms por OS', { error });
       return [];
     }
   }
@@ -181,7 +182,7 @@ export class DatabaseService {
         return result.lastInsertRowId;
       }
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao salvar answer:', error);
+      logError('DatabaseService', 'Erro ao salvar answer', { error });
       throw error;
     }
   }
@@ -196,7 +197,7 @@ export class DatabaseService {
         [order_service_id]
       );
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao buscar answers por OS:', error);
+      logError('DatabaseService', 'Erro ao buscar answers por OS', { error });
       return [];
     }
   }
@@ -214,7 +215,7 @@ export class DatabaseService {
       );
       return result.lastInsertRowId;
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao salvar attachment:', error);
+      logError('DatabaseService', 'Erro ao salvar attachment', { error });
       throw error;
     }
   }
@@ -229,7 +230,7 @@ export class DatabaseService {
         [Date.now(), serverUrl, attachmentId]
       );
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao marcar attachment como enviado:', error);
+      logError('DatabaseService', 'Erro ao marcar attachment como enviado', { error });
       throw error;
     }
   }
@@ -251,7 +252,7 @@ export class DatabaseService {
       
       return result.lastInsertRowId;
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao adicionar ao outbox:', error);
+      logError('DatabaseService', 'Erro ao adicionar ao outbox', { error });
       throw error;
     }
   }
@@ -266,7 +267,7 @@ export class DatabaseService {
         [status]
       );
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao buscar itens do outbox:', error);
+      logError('DatabaseService', 'Erro ao buscar itens do outbox', { error });
       return [];
     }
   }
@@ -305,7 +306,7 @@ export class DatabaseService {
         await this.updatePendingCount('answer', -1);
       }
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao atualizar status do outbox:', error);
+      logError('DatabaseService', 'Erro ao atualizar status do outbox', { error });
       throw error;
     }
   }
@@ -317,7 +318,7 @@ export class DatabaseService {
     try {
       await this.db.runAsync('DELETE FROM outbox WHERE status = ?', ['synced']);
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao limpar itens sincronizados:', error);
+      logError('DatabaseService', 'Erro ao limpar itens sincronizados', { error });
       throw error;
     }
   }
@@ -346,7 +347,7 @@ export class DatabaseService {
         );
       }
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao upsert sync state:', error);
+      logError('DatabaseService', 'Erro ao upsert sync state', { error });
       throw error;
     }
   }
@@ -363,7 +364,7 @@ export class DatabaseService {
         [delta, Date.now(), resourceType]
       );
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao atualizar contador de pendentes:', error);
+      logError('DatabaseService', 'Erro ao atualizar contador de pendentes', { error });
     }
   }
 
@@ -382,7 +383,7 @@ export class DatabaseService {
         last_sync: result?.last_sync || 0
       };
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao obter estatísticas:', error);
+      logError('DatabaseService', 'Erro ao obter estatísticas', { error });
       return { total_pending: 0, total_errors: 0, last_sync: 0 };
     }
   }
@@ -414,9 +415,9 @@ export class DatabaseService {
         await this.db.runAsync(`DELETE FROM ${table}`);
       }
       
-      console.log('🗑️ [DatabaseService] Todos os dados foram limpos');
+      logProcess('DatabaseService', 'Todos os dados foram limpos');
     } catch (error) {
-      console.error('❌ [DatabaseService] Erro ao limpar dados:', error);
+      logError('DatabaseService', 'Erro ao limpar dados', { error });
       throw error;
     }
   }

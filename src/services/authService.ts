@@ -58,6 +58,13 @@ export const loginService = async (credentials: LoginRequest): Promise<LoginResp
       expiresIn,
       timestamp: new Date().toISOString()
     }, 'success');
+    
+    // Console.log personalizado para debug em produção
+    console.log('✅ [AUTH SERVICE] Login realizado com sucesso:', {
+      email: credentials.email,
+      userId: data.user?.id ?? null,
+      timestamp: new Date().toISOString()
+    });
 
     // Salvar token e refresh token
     await setAuthToken(token);
@@ -74,6 +81,13 @@ export const loginService = async (credentials: LoginRequest): Promise<LoginResp
       email: credentials.email,
       timestamp: new Date().toISOString()
     }, 'error');
+    
+    // Console.log personalizado para debug em produção
+    console.log('❌ [AUTH SERVICE] Erro de conexão com servidor:', {
+      error: error.message,
+      email: credentials.email,
+      timestamp: new Date().toISOString()
+    });
     
     throw new Error('Erro no processo de login. Verifique suas credenciais e tente novamente.');
   }

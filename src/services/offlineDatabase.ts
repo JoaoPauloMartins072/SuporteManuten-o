@@ -47,7 +47,6 @@ class OfflineDatabase {
       });
 
       // Simular inicialização
-      console.log('Database temporária inicializada com sucesso');
       
       this.log('✅ Database offline inicializada com sucesso', {
         action: 'initDatabase',
@@ -310,7 +309,6 @@ class OfflineDatabase {
       });
 
       // Simular fechamento
-      console.log('Database temporária fechada');
       
       this.log('✅ Database offline fechada com sucesso', {
         action: 'closeDatabase',

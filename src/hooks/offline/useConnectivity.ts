@@ -129,6 +129,13 @@ export function useConnectivity(config: UseConnectivityConfig = {}) {
         connectionType: newState.connectionType,
         timestamp: new Date().toISOString()
       });
+      
+      // Console.log personalizado para debug em produção - mudança de status de rede
+      console.log('🌐 [NETWORK STATUS] Mudança de status de rede:', {
+        status: newState.isOnline ? 'on' : 'off',
+        connectionType: newState.connectionType,
+        timestamp: new Date().toISOString()
+      });
 
       return newState;
 

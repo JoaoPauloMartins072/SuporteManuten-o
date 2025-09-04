@@ -54,12 +54,6 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
   const closeCamera = () => setIsCameraOpen(false);
 
   const deletePhoto = (uri: string) => {
-    console.log("=== DEBUG DELETE PHOTO ===");
-    console.log("deletePhoto chamado para:", uri);
-    console.log("URI recebida:", uri);
-    console.log("Tipo da URI:", typeof uri);
-    console.log("=== FIM DEBUG DELETE PHOTO ===");
-    
     // Usar modal customizado em vez de Alert.alert
     setImageToDelete(uri);
     setDeleteModalVisible(true);

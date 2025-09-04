@@ -30,13 +30,11 @@ const ModalAssinatura: React.FC<ModalAssinaturaProps> = ({
 
   // Função chamada quando a assinatura é capturada
   const handleOK = (signature: string) => {
-    console.log('📝 [MODAL ASSINATURA] Assinatura capturada, tamanho:', signature.length);
     setAssinatura(signature);
   };
 
   // Função chamada quando há erro na captura
   const handleEmpty = () => {
-    console.log('📝 [MODAL ASSINATURA] Assinatura vazia');
     setAssinatura('');
   };
 

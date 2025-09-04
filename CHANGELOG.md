@@ -11,6 +11,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 #### **✨ Adicionado**
 - **Sistema AppLogger** - Logging inteligente e estruturado
+- **Estados EF** - Sistema de estados de formulário (RASCUNHO, ENVIADO, TRAVADO)
+- **Validação Visual** - Indicadores de campos obrigatórios
 - **Padrões Clean Code** - Código mais limpo e legível
 - **Documentação completa** - Guias e exemplos detalhados
 - **Padronização de imports** - Organização consistente
@@ -18,10 +20,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 #### **🔧 Refatorado**
 - **useOfflineMode.ts** - Funções extraídas e organizadas
-- **useSmartCache.ts** - AppLogger implementado
+- **useSmartCache.ts** - AppLogger implementado e sistema de cache híbrido
 - **CacheSyncContext.tsx** - AppLogger implementado
 - **Select.tsx** - Estilos organizados
 - **OfflineStatusBar.tsx** - AppLogger implementado
+- **Procedimento.tsx** - Estados EF implementados (RASCUNHO, ENVIADO, TRAVADO)
 
 #### **🧹 Limpo**
 - **Console.logs** - Substituídos por AppLogger profissional

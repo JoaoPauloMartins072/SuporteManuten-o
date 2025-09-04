@@ -67,14 +67,6 @@ const Assinatura: React.FC<AssinaturaProps> = ({ orderServiceId, onOSFinalizada 
       };
 
       // TODO: Enviar para API quando estiver disponível
-      console.log('📝 [ASSINATURA] Dados para envio:', {
-        ordemServicoId: assinaturaData.ordemServicoId,
-        clienteNome: assinaturaData.clienteNome,
-        clienteEmail: assinaturaData.clienteEmail,
-        dataAssinatura: assinaturaData.dataAssinatura,
-        status: assinaturaData.status,
-        assinaturaLength: assinaturaData.assinaturaBase64.length
-      });
 
       // Simular envio bem-sucedido
       logSuccess('Assinatura', 'OS finalizada com sucesso', { orderServiceId });

@@ -21,6 +21,13 @@ Este documento descreve a arquitetura completa do sistema **Iba.Projeto.AllTec.M
 - **Responsividade** mobile/web
 - **Padrões consistentes** em todo o sistema
 
+### **4. Estados EF (Estados de Formulário)**
+- **RASCUNHO**: Formulário em edição, pode ser modificado
+- **ENVIADO**: Formulário enviado, aguardando confirmação
+- **TRAVADO**: Formulário finalizado, não pode ser modificado
+- **Validação visual** para campos obrigatórios
+- **Controle de estado** por seção do formulário
+
 ---
 
 ## 🏛️ **Arquitetura de Camadas**
@@ -59,10 +66,10 @@ Este documento descreve a arquitetura completa do sistema **Iba.Projeto.AllTec.M
 src/screens/
 ├── HomeScreen.tsx           # Tela principal
 ├── LoginScreen.tsx          # Autenticação
-├── DetalheOrdem.tsx        # Detalhes da ordem
-├── FormularioOrdem.tsx     # Formulário principal
-├── Procedimento.tsx        # Procedimentos
-├── Comissionamento.tsx     # Cálculos de comissão
+├── DetalheOrdem.tsx        # Detalhes da ordem (com Estados EF)
+├── FormularioOrdem.tsx     # Formulário principal (com useSmartCache)
+├── Procedimento.tsx        # Procedimentos (com Estados EF)
+├── Comissionamento.tsx     # Cálculos de comissão (com useSmartCache)
 ├── OsAgendados.tsx         # Lista de ordens
 ├── ProfileScreen.tsx        # Perfil do usuário
 ├── SettingsScreen.tsx       # Configurações

@@ -18,6 +18,7 @@ import Procedimento from '../components/Procedimento';
 import Comissionamento from '../components/Comissionamento';
 import Assinatura from '../components/Assinatura/Assinatura';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
+import { logError } from '../utils/logging/logger';
 
 interface DetalheOrdemProps {
   route: any;
@@ -92,7 +93,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
         const ordemData = await fetchOrderDetails(ordemId);
         setOrdem(ordemData);
       } catch (error) {
-        console.error('Erro ao carregar detalhes da OS:', error);
+        logError('DetalheOrdem', 'Erro ao carregar detalhes da OS', { ordemId, error });
         Alert.alert('Erro', 'Não foi possível carregar os detalhes da OS');
       } finally {
         setLoading(false);
@@ -167,7 +168,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
       }
       
     } catch (error) {
-      console.error('Erro durante refresh:', error);
+      logError('DetalheOrdem', 'Erro durante refresh', { ordemId, error });
       Alert.alert('Erro', 'Não foi possível atualizar os dados');
     } finally {
       setIsRefreshing(false);
@@ -244,7 +245,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
           ),
         });
       } catch (error) {
-        console.error('[DetalheOrdem] Erro ao configurar header da rota:', error);
+        logError('DetalheOrdem', 'Erro ao configurar header da rota', { ordemId, error });
       }
     };
 

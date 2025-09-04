@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Switch, Alert, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
 import Select from './Select';
 import { colors } from '../../assets/theme';
 import ImageUploader from './ImageUploader';
 import OfflineResponseService from '../services/offlineResponseService';
 import { submitQuizResponse } from '../services/quizResponseService';
 import { useOfflineMode } from '../hooks/useOfflineMode';
-import { useSmartCache, SyncState } from '../hooks/useSmartCache';
+import { useSmartCache } from '../hooks/useSmartCache';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
 import { useCacheSync } from '../context/CacheSyncContext';
@@ -14,7 +14,7 @@ import { logForm, logCache, logQueue, logError, logSuccess } from '../utils/logg
 
 // Interface estendida para incluir dados do formulário
 interface FormularioOrdemData extends QuizApiResponse {
-  formData: Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>;
+  formData: Record<number, { text: string; selected: string; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>;
   perguntaImagens: PerguntaImagem[];
 }
 
@@ -62,7 +62,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       acc[response.quizId] = {
         text: response.observacao || '',
         selected: response.resposta || 'N/OK',
-        approved: response.reprovacao || false,
         imagens: response.imagens || [],
       };
       return acc;
@@ -92,6 +91,24 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       logForm('carregando', 'formulario_ordem', { orderServiceId });
       const quizData = await fetchQuizData();
       const savedResponses = await fetchSavedResponses(orderServiceId);
+
+      // Console.log personalizado - Array de objetos das perguntas (Form1)
+      console.log('📋 [FORM1 FORMULÁRIO] Perguntas do banco:', (quizData.items || []).map(item => ({
+        id: item.id,
+        pergunta: item.pergunta,
+        idPai: item.idPai
+      })));
+
+      // Console.log personalizado - Array de objetos das respostas (Form1)
+      console.log('📋 [FORM1 FORMULÁRIO] Respostas do banco:', (savedResponses || []).map((response: any) => ({
+        id: response.id,
+        quizId: response.quizId,
+        resposta: response.resposta,
+        observacao: response.observacao,
+        imagens: response.imagens?.map((img: any) => img.id) || [],
+        createdAt: response.createdAt,
+        updatedAt: response.updatedAt
+      })));
       
       // Processar respostas salvas
       const initialFormData = processSavedResponses(savedResponses);
@@ -99,6 +116,28 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       // Pré-carregar URLs das imagens
       const perguntasImagensQuiz = await loadSavedResponseImages(savedResponses || []);
       
+      // Console.log personalizado - Array de objetos do cache (Form1)
+      console.log('📱 [FORM1 FORMULÁRIO] Cache (perguntas e respostas):', {
+        perguntas: (quizData.items || []).map(item => ({
+          id: item.id,
+          pergunta: item.pergunta,
+          idPai: item.idPai
+        })),
+        respostas: (savedResponses || []).map((response: any) => ({
+          id: response.id,
+          quizId: response.quizId,
+          resposta: response.resposta,
+          observacao: response.observacao,
+          imagens: response.imagens?.map((img: any) => img.id) || [],
+          createdAt: response.createdAt,
+          updatedAt: response.updatedAt
+        })),
+        imagens: perguntasImagensQuiz.map(img => ({
+          idPergunta: img.idPergunta,
+          imagemUri: img.imagemUri
+        }))
+      });
+
       logForm('carregado', 'formulario_ordem', { 
         orderServiceId, 
         questionsCount: quizData.items?.length || 0,
@@ -115,7 +154,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   );
 
   // Estados locais para formulário
-  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; approved: boolean; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>>({});
+  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]);
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
   
@@ -183,9 +222,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }
   };
 
-  const handleSwitchChange = (id: number, value: boolean) => {
-    updateFormData(id, { approved: value });
-  };
 
   const handleTextChange = (id: number, value: string) => {
     updateFormData(id, { text: value });
@@ -243,7 +279,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       orderServiceId: orderServiceId,
       quizId: itemToSubmit.id,
       response: formData[itemToSubmit.id]?.selected || 'N/OK',
-      reprovacao: formData[itemToSubmit.id]?.approved || false,
       ArquivosUri: perguntas.map(pergunta => pergunta.imagemUri),
       observacao: formData[itemToSubmit.id]?.text || '',
     };
@@ -261,7 +296,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       orderServiceId: resposta.orderServiceId,
       quizId: resposta.quizId,
       resposta: resposta.response,
-      reprovacao: resposta.reprovacao,
+      reprovacao: false, // Campo removido - sempre false
       observacao: resposta.observacao,
       imagens: resposta.ArquivosUri
         .filter((uri: any): uri is string => typeof uri === 'string')
@@ -273,7 +308,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       resposta.orderServiceId,
       resposta.quizId,
       resposta.response,
-      resposta.reprovacao,
+      false, // Campo removido - sempre false
       resposta.observacao,
       resposta.ArquivosUri.filter((uri: any): uri is string => typeof uri === 'string')
     );
@@ -318,7 +353,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         resposta.orderServiceId,
         resposta.quizId,
         resposta.observacao,
-        resposta.reprovacao,
+        false, // reprovacao sempre false agora
         resposta.response,
         resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
       );
@@ -401,17 +436,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                         onUpload={(imageUri: string) => handleImageUpload(subItem.id, imageUri)} 
                         onDelete={(imageUri: string) => handleImageDelete(subItem.id, imageUri)}/>
 
-                      {/* Switch */}
-                      <View style={styles.switchContainer}>
-                        <Text style={styles.switchLabel}>Reprovado:</Text>
-                        <Switch
-                          trackColor={{ false: '#ccc', true: colors.primary }}
-                          thumbColor={formData[subItem.id]?.approved ? colors.secondary : '#f4f3f4'}
-                          value={formData[subItem.id]?.approved || false} // Define o estado com base na resposta salva
-                          onValueChange={(value) => handleSwitchChange(subItem.id, value)}
-                        />
-
-                      </View>
 
                       {/* Botão de Enviar */}
                       <TouchableOpacity
@@ -491,16 +515,6 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     height: 80,
     marginBottom: 10,
-  },
-  switchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  switchLabel: {
-    fontSize: 16,
-    color: '#333',
-    marginRight: 10,
   },
   enviado: {
     backgroundColor: '#d9ffd9', // Fundo verde claro para itens enviados

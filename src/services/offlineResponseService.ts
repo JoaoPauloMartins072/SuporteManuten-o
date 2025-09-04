@@ -372,31 +372,18 @@ export class OfflineResponseService {
   // 🔍 NOVA FUNÇÃO: Debug detalhado do cache
   static async debugCache(orderServiceId: number): Promise<void> {
     try {
-      console.log('🔍 [OfflineResponseService] DEBUG: Analisando cache detalhadamente...', {
-        orderServiceId,
-        timestamp: new Date().toISOString()
-      });
       
       const allKeys = await AsyncStorage.getAllKeys();
       const responseKeys = allKeys.filter(key => key.includes('offline_quiz'));
       
-      console.log('📋 [OfflineResponseService] DEBUG: Chaves de quiz encontradas:', responseKeys);
       
       for (const key of responseKeys) {
         try {
           const value = await AsyncStorage.getItem(key);
           if (value) {
             const parsed = JSON.parse(value);
-            console.log(`🔍 [OfflineResponseService] DEBUG: Chave ${key}:`, {
-              type: typeof parsed,
-              isArray: Array.isArray(parsed),
-              length: Array.isArray(parsed) ? parsed.length : 'N/A',
-              sample: Array.isArray(parsed) && parsed.length > 0 ? parsed[0] : parsed,
-              timestamp: new Date().toISOString()
-            });
           }
         } catch (parseError) {
-          console.log(`🔍 [OfflineResponseService] DEBUG: Chave ${key} - Erro ao fazer parse:`, parseError);
         }
       }
       
