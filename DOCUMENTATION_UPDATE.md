@@ -197,3 +197,4 @@ Sistema de estados para controle de formulários implementado no componente Proc
 ---
 
 **⚠️ IMPORTANTE**: A documentação atual contém várias inconsistências que podem confundir desenvolvedores. É necessário corrigir essas inconsistências para manter a documentação precisa e útil.
+

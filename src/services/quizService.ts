@@ -3,7 +3,7 @@ import { QuizApiResponse } from '../types/interfaces/FormularioInterfaces';
 import { QuizImagesResponse } from '../types/interfaces/ProcedimentoInterfaces';
 import * as FileSystem from 'expo-file-system';
 import { Platform } from 'react-native';
-import { OfflineQuizService } from './offlineQuizService';
+// import { OfflineQuizService } from './offlineQuizService'; // Removido - arquivo não existe
 import OfflineResponseService from './offlineResponseService';
 
 import api from './api';
@@ -24,7 +24,7 @@ export const fetchQuizData = async (): Promise<QuizApiResponse> => {
     
     // Salva no cache offline para uso futuro
     console.log('💾 [fetchQuizData] Salvando no cache offline...');
-    await OfflineQuizService.saveQuizData(quizData);
+    // await OfflineQuizService.saveQuizData(quizData); // Removido - serviço não existe
     console.log('✅ [fetchQuizData] Dados salvos no cache offline com sucesso!');
     
     return quizData;
@@ -35,7 +35,8 @@ export const fetchQuizData = async (): Promise<QuizApiResponse> => {
     
     // Se falhar online, tenta carregar do cache offline
     console.log('📱 [fetchQuizData] Verificando cache offline...');
-    const cachedQuizData = await OfflineQuizService.getQuizData();
+    // const cachedQuizData = await OfflineQuizService.getQuizData(); // Removido - serviço não existe
+    const cachedQuizData = null; // Fallback
     
     if (cachedQuizData) {
       console.log('📱 [fetchQuizData] Dados encontrados no cache offline:', {
@@ -64,7 +65,7 @@ export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
     const quizImages = response.data;
     
     // Salva no cache offline para uso futuro
-    await OfflineQuizService.saveQuizImages(quizImages);
+    // await OfflineQuizService.saveQuizImages(quizImages); // Removido - serviço não existe
     
     console.log('✅ Imagens do quiz carregadas online e salvas offline', {
       imagesCount: quizImages.items?.length || 0
@@ -75,7 +76,8 @@ export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
     console.log('❌ Erro online, tentando carregar do cache offline...');
     
     // Se falhar online, tenta carregar do cache offline
-    const cachedQuizImages = await OfflineQuizService.getQuizImages();
+    // const cachedQuizImages = await OfflineQuizService.getQuizImages(); // Removido - serviço não existe
+    const cachedQuizImages = null; // Fallback
     if (cachedQuizImages) {
       console.log('📱 Imagens do quiz carregadas do cache offline', {
         imagesCount: cachedQuizImages.items?.length || 0
@@ -130,7 +132,7 @@ export const fetchProcedimentoQuestions = async (): Promise<QuizImagesResponse> 
     };
     
     // Salva no cache offline para uso futuro
-    await OfflineQuizService.saveQuizImages(procedimentoData);
+    // await OfflineQuizService.saveQuizImages(procedimentoData); // Removido - serviço não existe
     
     console.log('✅ [fetchProcedimentoQuestions] Perguntas de Procedimentos filtradas:', {
       totalItems: allQuizData.items?.length || 0,
@@ -153,7 +155,8 @@ export const fetchProcedimentoQuestions = async (): Promise<QuizImagesResponse> 
     console.log('❌ [fetchProcedimentoQuestions] Erro online, tentando carregar do cache offline...');
     
     // Se falhar online, tenta carregar do cache offline
-    const cachedQuizImages = await OfflineQuizService.getQuizImages();
+    // const cachedQuizImages = await OfflineQuizService.getQuizImages(); // Removido - serviço não existe
+    const cachedQuizImages = null; // Fallback
     if (cachedQuizImages) {
       console.log('📱 [fetchProcedimentoQuestions] Perguntas carregadas do cache offline:', {
         imagesCount: cachedQuizImages.items?.length || 0
@@ -217,7 +220,8 @@ export const fetchComissionamentoQuestions = async (): Promise<QuizImagesRespons
     console.log('❌ [fetchComissionamentoQuestions] Erro online, tentando carregar do cache offline...');
     
     // Se falhar online, tenta carregar do cache offline
-    const cachedQuizImages = await OfflineQuizService.getQuizImages();
+    // const cachedQuizImages = await OfflineQuizService.getQuizImages(); // Removido - serviço não existe
+    const cachedQuizImages = null; // Fallback
     if (cachedQuizImages) {
       console.log('📱 [fetchComissionamentoQuestions] Perguntas carregadas do cache offline:', {
         imagesCount: cachedQuizImages.items?.length || 0

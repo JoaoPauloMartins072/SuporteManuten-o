@@ -10,7 +10,7 @@ import {
   Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-import { useOfflineMode } from '../hooks/useOfflineMode';
+
 import { fetchOrderDetails } from '../services/orderService';
 import { useCacheSync } from '../context/CacheSyncContext';
 import FormularioOrdem from '../components/FormularioOrdem';
@@ -19,6 +19,8 @@ import Comissionamento from '../components/Comissionamento';
 import Assinatura from '../components/Assinatura/Assinatura';
 import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { logError } from '../utils/logging/logger';
+import { useOfflineMode } from '../hooks/useOfflineMode';
+import { useOfflineData } from '../hooks/useOfflineData';
 
 interface DetalheOrdemProps {
   route: any;
@@ -39,6 +41,8 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
   ];
 
   const { isOnline, syncData } = useOfflineMode();
+  // Hook para verificar dados offline
+  const { isAvailable: hasOfflineData, data: offlineData } = useOfflineData(ordemId);
   // Estado para controlar o refresh
   const [isRefreshing, setIsRefreshing] = useState(false);
   
@@ -90,6 +94,15 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
   useEffect(() => {
     const loadOrderDetails = async () => {
       try {
+        // Verificar se há dados offline disponíveis
+        if (hasOfflineData && offlineData) {
+          console.log('📱 [DetalheOrdem] Usando dados offline para detalhes da OS');
+          setOrdem(offlineData.orderDetails);
+          setLoading(false);
+          return;
+        }
+
+        // Se não há dados offline, carregar da API
         const ordemData = await fetchOrderDetails(ordemId);
         setOrdem(ordemData);
       } catch (error) {
@@ -101,7 +114,7 @@ const DetalheOrdem: React.FC<DetalheOrdemProps> = ({ route, navigation }) => {
     };
 
     loadOrderDetails();
-  }, [ordemId]);
+  }, [ordemId, hasOfflineData, offlineData]);
 
   // Funções para o header
   const getStatusText = () => {

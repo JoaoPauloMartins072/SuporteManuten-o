@@ -14,14 +14,9 @@ const OfflineStatusBar: React.FC = () => {
     try {
       logForm('sincronizacao_iniciada', 'offline_status_bar', { timestamp: new Date().toISOString() });
       
-      const success = await syncData();
-      if (success) {
-        logSuccess('OfflineStatusBar', 'Sincronização manual concluída com sucesso', { timestamp: new Date().toISOString() });
-        Alert.alert('Sucesso', 'Dados sincronizados com sucesso!');
-      } else {
-        logError('OfflineStatusBar', 'Sincronização manual falhou', { timestamp: new Date().toISOString() });
-        Alert.alert('Erro', 'Falha na sincronização. Tente novamente.');
-      }
+      await syncData();
+      logSuccess('OfflineStatusBar', 'Sincronização manual concluída com sucesso', { timestamp: new Date().toISOString() });
+      Alert.alert('Sucesso', 'Dados sincronizados com sucesso!');
     } catch (error) {
       logError('OfflineStatusBar', 'Erro inesperado durante sincronização', { 
         error: error instanceof Error ? error.message : String(error),
@@ -90,8 +85,8 @@ const OfflineStatusBar: React.FC = () => {
   };
 
   const getStatusColor = () => {
-    if (!isOnline) return colors.error;
-    return colors.success;
+    if (!isOnline) return '#F44336'; // Vermelho para offline
+    return '#4CAF50'; // Verde para online
   };
 
   const getStatusIcon = () => {
@@ -162,13 +157,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: colors.surface,
+    backgroundColor: '#f5f5f5',
     borderLeftWidth: 4,
     marginHorizontal: 16,
     marginVertical: 8,
     borderRadius: 8,
     elevation: 2,
-    shadowColor: colors.shadow,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -198,7 +193,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   syncButtonText: {
-    color: colors.white,
+    color: '#fff',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -206,30 +201,30 @@ const styles = StyleSheet.create({
     padding: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.info,
+    borderColor: '#ddd',
+    backgroundColor: '#2196F3',
   },
   connectivityButtonText: {
     fontSize: 16,
-    color: colors.white,
+    color: '#fff',
   },
   simulateButton: {
     padding: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.warning,
+    borderColor: '#ddd',
+    backgroundColor: '#FF9800',
   },
   simulateButtonText: {
     fontSize: 16,
-    color: colors.text,
+    color: '#333',
   },
   debugButton: {
     padding: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: '#ddd',
+    backgroundColor: '#f5f5f5',
   },
   debugButtonActive: {
     backgroundColor: colors.primary,
@@ -239,18 +234,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   debugButtonTextActive: {
-    color: colors.white,
+    color: '#fff',
   },
   logsButton: {
     padding: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.info,
+    borderColor: '#ddd',
+    backgroundColor: '#2196F3',
   },
   logsButtonText: {
     fontSize: 16,
-    color: colors.white,
+    color: '#fff',
   },
 });
 

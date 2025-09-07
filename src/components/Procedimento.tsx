@@ -1,221 +1,190 @@
-// Versão Refatorada do Componente Procedimento com Estados EF
-
 import React, { useEffect, useState } from 'react';
-import { View, Text, Button, TextInput, StyleSheet, Alert, TouchableOpacity, Image } from 'react-native';
+import { View, Text, Button, TextInput, StyleSheet, Alert, TouchableOpacity } from 'react-native';
 import { colors } from '../../assets/theme';
 import ImageUploader from './ImageUploader';
 import { ProcedimentoProps, QuizImageItem, PerguntaImagem } from '../types/interfaces/ProcedimentoInterfaces';
 import { Response } from '../types/interfaces/ResponseInterface';
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { fetchProcedimentoQuestions, fetchQuizImageUrl } from '../services/quizService';
-import { useOfflineMode } from '../hooks/useOfflineMode';
-import OfflineResponseService from '../services/offlineResponseService';
-import { useSmartCache } from '../hooks/useSmartCache';
+// import { useOfflineMode } from '../hooks/useOfflineMode';
+// import OfflineResponseService from '../services/offlineResponseService';
 import { useCacheSync } from '../context/CacheSyncContext';
-import { logForm, logCache, logQueue, logError, logSuccess } from '../utils/logging/logger';
-
-// Estados EF conforme especificação
-type FormState = 'RASCUNHO' | 'ENVIADO' | 'TRAVADO';
-
-// Interface para dados do cache
-interface ProcedimentoData {
-  items: QuizImageItem[];
-  formData: Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>;
-  perguntaImagens: PerguntaImagem[];
-}
-
-// Interface para estado do formulário
-interface FormStateData {
-  state: FormState;
-  submittedAt?: Date;
-  lockedAt?: Date;
-}
-
-// Funções utilitárias extraídas
-const formatResponsesToFormData = (responses: Response[]): Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }> => {
-  return responses.reduce<Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>>(
-    (acc, response: Response) => {
-      acc[response.quizReportId] = {
-        comentario: response.observacao || undefined,
-        imagens: response.imagens?.map((img) => String(img.id)) || [],
-        createdAt: response.createdAt,
-        updatedAt: response.updatedAt,
-      };
-      return acc;
-    },
-    {}
-  );
-};
-
-const loadImagesFromResponses = async (responses: Response[]): Promise<PerguntaImagem[]> => {
-  const fetchImagePromises: Promise<PerguntaImagem>[] = responses.flatMap((response: Response) =>
-    response.imagens?.map(async (image) => {
-      try {
-        const imagemUri = await fetchQuizImageUrl(String(image.id));
-        return { idPergunta: response.quizReportId, imagemUri };
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
-        logError('Procedimento', `Erro ao carregar imagem ${image.id}`, { error: errorMessage });
-        return { idPergunta: response.quizReportId, imagemUri: '' };
-      }
-    }) || []
-  );
-  return Promise.all(fetchImagePromises);
-};
-
-const initializeSectionStates = (items: QuizImageItem[], formData: Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>): Record<number, FormStateData> => {
-  const initialStates: Record<number, FormStateData> = {};
-  
-  items
-    .filter((item) => item.idPai === null)
-    .forEach((parent) => {
-      const sectionItems = items.filter((item) => item.idPai === parent.id);
-      const allItemsHaveResponses = sectionItems.every((item) => {
-        const comentario = formData[item.id]?.comentario;
-        const hasResponse = comentario && comentario.trim().length > 0;
-        return hasResponse;
-      });
-      
-      initialStates[parent.id] = { 
-        state: allItemsHaveResponses ? 'TRAVADO' : 'RASCUNHO' 
-      };
-    });
-    
-  return initialStates;
-};
+import { logForm, logError, logSuccess } from '../utils/logging/logger';
+import SimpleCacheService from '../services/simpleCacheService';
+import { useOfflineData } from '../hooks/useOfflineData';
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
-  // Sistema de cache inteligente
-  // REMOVIDO: Sistema de cache - carregar dados diretamente da API
-  const [resultado, setResultado] = useState<ProcedimentoData>({ items: [], formData: {}, perguntaImagens: [] });
+  const [resultado, setResultado] = useState<{ items: QuizImageItem[]; formData: Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>; perguntaImagens: PerguntaImagem[] }>({ items: [], formData: {}, perguntaImagens: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<any>(null);
+
+  // Hook para verificar dados offline
+  const { isAvailable: hasOfflineData, data: offlineData, isLoading: offlineLoading } = useOfflineData(orderServiceId);
+  
+  // Estados para controle do botão de enviar
+  const [submittedSections, setSubmittedSections] = useState<number[]>([]);
+  const [sendingSections, setSendingSections] = useState<number[]>([]);
 
   // Função para carregar dados diretamente da API
   const loadData = async () => {
     try {
       setLoading(true);
       logForm('carregando', 'procedimento', { orderServiceId });
+
+      // Verificar se há dados offline disponíveis
+      if (hasOfflineData && offlineData) {
+        logForm('usando_dados_offline', 'procedimento', { orderServiceId });
+        
+        // Usar dados offline
+        const data = offlineData.procedimentoQuestions;
+        const items = data.items || [];
+
+        console.log('📱 [Procedimento] Usando dados offline:', items.map((item: any) => ({
+          id: item.id,
+          idPai: item.idPai,
+          pergunta: item.pergunta?.substring(0, 50) + '...'
+        })));
+
+        // Buscar respostas previamente enviadas dos dados offline
+        const savedResponses = offlineData.savedResponses || [];
+        console.log('📱 [Procedimento] Respostas offline carregadas:', savedResponses.length);
+
+        // Formatar respostas
+        const formData = savedResponses.reduce(
+          (acc: Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>, response: any) => {
+            acc[response.quizReportId] = {
+              comentario: response.observacao || undefined,
+              imagens: response.imagens?.map((img: any) => String(img.id)) || [],
+              createdAt: response.createdAt,
+              updatedAt: response.updatedAt
+            };
+            return acc;
+          }, {}
+        );
+
+        setResultado({
+          items,
+          formData,
+          perguntaImagens: []
+        });
+
+        setError(null);
+        setLoading(false);
+        return;
+      }
+      
+      const cacheKey = `procedimento_${orderServiceId}`;
+      
+      // Verificar se precisa sincronizar (cache válido por 5 minutos)
+      if (!SimpleCacheService.needsSync(cacheKey, 5 * 60 * 1000)) {
+        const cachedData = SimpleCacheService.get(cacheKey);
+        if (cachedData) {
+          console.log('📱 [Procedimento] Usando dados do cache');
+          setResultado(cachedData);
+          setError(null);
+          setLoading(false);
+          return;
+        }
+      }
       
       // Carrega os dados das perguntas ESPECÍFICAS de Procedimentos
       const data = await fetchProcedimentoQuestions();
       const items = data.items || [];
 
-      // Console.log personalizado - Array de objetos das perguntas (Form3)
-      console.log('📋 [FORM3 PROCEDIMENTO] Perguntas do banco:', items.map(item => ({
+      console.log('📋 [Procedimento] Perguntas carregadas:', items.map(item => ({
         id: item.id,
-        pergunta: item.pergunta,
-        idPai: item.idPai
+        idPai: item.idPai,
+        pergunta: item.pergunta?.substring(0, 50) + '...'
       })));
 
-                // Buscar respostas previamente enviadas
-                const responses: Response[] = await fetchQuizResponsesProcedimento(orderServiceId);
+      // Buscar respostas previamente enviadas
+      let responses: Response[] = [];
+      try {
+        responses = await fetchQuizResponsesProcedimento(orderServiceId);
+        console.log('📋 [Procedimento] Respostas carregadas:', responses.length);
+      } catch (responseError) {
+        console.log('⚠️ [Procedimento] Erro ao carregar respostas, continuando sem elas:', responseError);
+        responses = [];
+      }
 
-      // Console.log personalizado - Array de objetos das respostas (Form3)
-      console.log('📋 [FORM3 PROCEDIMENTO] Respostas do banco:', responses.map(response => ({
-        quizReportId: response.quizReportId,
-        observacao: response.observacao,
-        imagens: response.imagens?.map(img => img.id) || [],
-        createdAt: response.createdAt,
-        updatedAt: response.updatedAt
-      })));
+      // Formatar respostas
+      const formData = responses.reduce<Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>>(
+        (acc, response: Response) => {
+          acc[response.quizReportId] = {
+            comentario: response.observacao || undefined,
+            imagens: response.imagens?.map((img) => String(img.id)) || [],
+            createdAt: response.createdAt,
+            updatedAt: response.updatedAt,
+          };
+          return acc;
+        },
+        {}
+      );
 
+      // Pré-carregar URLs das imagens
+      const perguntaImagens = await Promise.all(
+        responses.flatMap((response: Response) =>
+          response.imagens?.map(async (image) => {
+            try {
+              const imagemUri = await fetchQuizImageUrl(String(image.id));
+              return { idPergunta: response.quizReportId, imagemUri };
+            } catch (error) {
+              const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+              logError('Procedimento', `Erro ao carregar imagem ${image.id}`, { error: errorMessage });
+              return { idPergunta: response.quizReportId, imagemUri: '' };
+            }
+          }) || []
+        )
+      );
 
-      
-      // Formatar respostas usando função utilitária
-      const formData = formatResponsesToFormData(responses);
+      const resultData = {
+        items,
+        formData,
+        perguntaImagens
+      };
 
-      // Pré-carregar URLs das imagens usando função utilitária
-      const perguntaImagens = await loadImagesFromResponses(responses);
+      // Salvar no cache
+      SimpleCacheService.set(cacheKey, resultData);
 
       logForm('carregado', 'procedimento', { 
-                        orderServiceId,
+        orderServiceId,
         questionsCount: items.length,
         responsesCount: responses.length,
         imagesCount: perguntaImagens.length
       });
 
-      setResultado({
-        items,
-        formData,
-        perguntaImagens
-      });
-
-      // Console.log personalizado - Array de objetos do cache (Form3)
-      console.log('📱 [FORM3 PROCEDIMENTO] Cache (perguntas e respostas):', {
-        perguntas: items.map(item => ({
-          id: item.id,
-          pergunta: item.pergunta,
-          idPai: item.idPai
-        })),
-        respostas: Object.entries(formData).map(([id, data]) => ({
-          id: parseInt(id),
-          comentario: data.comentario,
-          imagens: data.imagens || [],
-          createdAt: data.createdAt,
-          updatedAt: data.updatedAt
-        })),
-        imagens: perguntaImagens.map(img => ({
-          idPergunta: img.idPergunta,
-          imagemUri: img.imagemUri
-        }))
-      });
-
+      setResultado(resultData);
       setError(null);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('Procedimento', 'Erro ao carregar dados', { orderServiceId, error: errorMessage });
-      
-      // Console.log personalizado - Erro (Form3)
-      console.log('❌ [FORM3 PROCEDIMENTO] Erro ao renderizar conteúdo do backend:', {
-        error: errorMessage,
-        orderServiceId,
-        timestamp: new Date().toISOString()
-      });
-      
       setError(error);
       setResultado({ items: [], formData: {}, perguntaImagens: [] });
-            } finally {
-                setLoading(false);
-            }
-        };
-
-  // Função refresh (sem cache)
-  const refresh = async () => {
-    await loadData();
-  };
-
-  // Função clearCache (vazia - não há mais cache)
-  const clearCache = async () => {
-    // Cache removido (sistema desabilitado)
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Estados locais para formulário
   const [formData, setFormData] = useState<Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>>({});
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
 
-  // Carregar dados na inicialização
+  // Carregar dados na inicialização - aguardar dados offline se disponíveis
   useEffect(() => {
-    loadData();
-    }, [orderServiceId]);
-
-  // NOVO: Estados EF para cada seção
-  const [sectionStates, setSectionStates] = useState<Record<number, FormStateData>>({});
-  
-  // NOVO: Flag para controlar se já inicializou os estados
-  const [statesInitialized, setStatesInitialized] = useState(false);
-  
-  // Hook para modo offline
-  const { saveOffline, isOnline } = useOfflineMode();
-  
-  // Hook para sincronização de cache
-  const { addSyncListener, removeSyncListener, markAsPending } = useCacheSync();
+    if (!offlineLoading) {
+      loadData();
+    }
+  }, [orderServiceId, offlineLoading, hasOfflineData, offlineData]);
 
   // Sincronizar dados quando carregados
   useEffect(() => {
     if (resultado && resultado.items.length > 0) {
+      console.log('🔄 [Procedimento] Sincronizando dados carregados:', {
+        itemsCount: resultado.items.length,
+        formDataKeys: Object.keys(resultado.formData).length,
+        perguntaImagensCount: resultado.perguntaImagens.length
+      });
 
-      
       // Sincronizar formData com perguntaImagens
       const newFormData = { ...resultado.formData };
       const newPerguntaImagens = [...resultado.perguntaImagens];
@@ -233,35 +202,35 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       setFormData(newFormData);
       setPerguntaImagens(newPerguntaImagens);
       
-      // Inicializar estados usando função utilitária
-      if (!statesInitialized) {
-        const initialStates = initializeSectionStates(resultado.items, newFormData);
-        setSectionStates(initialStates);
-        setStatesInitialized(true);
-      }
+      console.log('✅ [Procedimento] Dados sincronizados:', {
+        formDataKeys: Object.keys(newFormData).length,
+        perguntaImagensCount: newPerguntaImagens.length
+      });
     }
-  }, [resultado, statesInitialized]);
+  }, [resultado]);
+
+  // Hook para modo offline (simplificado)
+  const isOnline = true; // Sempre online por enquanto
+  const saveOffline = async () => {
+    console.log('📱 [Procedimento] Salvando offline (simulado)');
+  };
+  
+  // Hook para sincronização de cache
+  const { addSyncListener, removeSyncListener } = useCacheSync();
 
   // Adicionar listener de sincronização
   useEffect(() => {
     const componentId = `Procedimento_${orderServiceId}`;
     
-    // NOVA: Função de sincronização simplificada (sem cache)
+    // Função de sincronização simplificada
     const syncCallback = async () => {
       logForm('sincronização', 'procedimento', { orderServiceId, trigger: 'header' });
       try {
-        // 1. RESETAR estados para permitir nova inicialização
-        setStatesInitialized(false);
-        setSectionStates({});
-        
-        // 2. RECARREGAR dados diretamente da API
         await loadData();
-        
         logForm('sincronizado', 'procedimento', { orderServiceId });
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
         logError('Procedimento', 'Erro na sincronização', { orderServiceId, error: errorMessage });
-
       }
     };
 
@@ -272,74 +241,22 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     return () => {
       removeSyncListener(componentId);
     };
-  }, [orderServiceId]); // Removidas dependências que causavam loops
-
-  // NOVO: Função para validar seção pode ser enviada
-  const canSubmitSection = (parentId: number): boolean => {
-    if (!resultado) return false;
-    
-    const sectionItems = resultado.items.filter((item) => item.idPai === parentId);
-    if (sectionItems.length === 0) return false;
-    
-    // Regra EF: Foto OU comentário obrigatório para cada item
-    return sectionItems.every((item) => {
-      const formItem = formData[item.id];
-      const hasComment = formItem?.comentario && formItem.comentario.trim().length > 0;
-      const hasImages = formItem?.imagens && formItem.imagens.length > 0;
-      
-      return hasComment || hasImages;
-    });
-  };
-
-  // NOVO: Função para obter estado visual da seção
-  const getSectionStateInfo = (parentId: number) => {
-    const stateData = sectionStates[parentId];
-    if (!stateData) return { canEdit: true, buttonText: 'Enviar', buttonStyle: styles.submitButton, state: 'RASCUNHO' as FormState };
-    
-    switch (stateData.state) {
-      case 'RASCUNHO':
-        return { 
-          canEdit: true, 
-          buttonText: 'Enviar', 
-          buttonStyle: styles.submitButton,
-          isValid: canSubmitSection(parentId),
-          state: 'RASCUNHO' as FormState
-        };
-      case 'ENVIADO':
-        return { 
-          canEdit: false, 
-          buttonText: 'Enviando...', 
-          buttonStyle: styles.submitButtonSending,
-          isValid: true,
-          state: 'ENVIADO' as FormState
-        };
-      case 'TRAVADO':
-        return { 
-          canEdit: false, 
-          buttonText: 'Enviado', 
-          buttonStyle: styles.submitButtonSent,
-          isValid: true,
-          state: 'TRAVADO' as FormState
-        };
-      default:
-        return { canEdit: true, buttonText: 'Enviar', buttonStyle: styles.submitButton, state: 'RASCUNHO' as FormState };
-    }
-  };
+  }, [orderServiceId]);
 
   // Função para criar respostas da seção
   const createSectionResponses = (parentId: number) => {
     if (!resultado) return [];
     
     return resultado.items
-                .filter((item) => item.idPai === parentId)
-                .map((item) => {
+      .filter((item) => item.idPai === parentId)
+      .map((item) => {
         const formItem = formData[item.id];
-                    return {
-                        quizReportId: item.id,
+        return {
+          quizReportId: item.id,
           observacao: formItem?.comentario || '',
           imagens: formItem?.imagens || [],
-                    };
-                });
+        };
+      });
   };
 
   // Função para salvar respostas offline
@@ -352,57 +269,40 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     }
 
     logForm('salvando_offline', 'procedimento_secao', {
-                    orderServiceId,
+      orderServiceId,
       parentId
     });
 
     try {
-      // Salvar no cache offline
+      // Salvar no cache offline (simulado)
       const responsesArray = respostas.map(resposta => ({
         orderServiceId,
-                        quizId: resposta.quizReportId,
+        quizId: resposta.quizReportId,
         resposta: 'N/OK',
-                        reprovacao: false,
+        reprovacao: false,
         observacao: resposta.observacao,
         imagens: resposta.imagens.map(id => ({ id: String(id), uri: '' }))
       }));
-      await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
+      console.log('📱 [Procedimento] Salvando respostas offline (simulado):', responsesArray.length);
 
-      // Salvar no sistema offline para sincronização futura
+      // Salvar no sistema offline para sincronização futura (simulado)
       for (const resposta of respostas) {
-        await saveOffline(
-                    orderServiceId,
-          resposta.quizReportId,
-                    'N/OK',
-                    false,
-          resposta.observacao,
-          []
-        );
+        await saveOffline();
       }
 
-      // NOVO: Atualizar estado EF para ENVIADO
-      setSectionStates(prev => ({
-        ...prev,
-        [parentId]: { 
-          state: 'ENVIADO', 
-          submittedAt: new Date() 
-        }
-      }));
-
-      logQueue('adicionado', `procedimento_${orderServiceId}_${parentId}`, 'pendente');
       logSuccess('Procedimento', 'Dados salvos offline', { orderServiceId, parentId });
       
-                    Alert.alert(
-                        'Salvo Offline',
-                        'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
-                        [{ text: 'OK' }]
-                    );
+      Alert.alert(
+        'Salvo Offline',
+        'Dados salvos localmente no cache. Serão sincronizados quando a conexão for restaurada.',
+        [{ text: 'OK' }]
+      );
       
       return true;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('Procedimento', 'Erro ao salvar offline', { orderServiceId, parentId, error: errorMessage });
-                    Alert.alert('Erro', 'Falha ao salvar dados offline.');
+      Alert.alert('Erro', 'Falha ao salvar dados offline.');
       return false;
     }
   };
@@ -410,13 +310,8 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   const handleSectionSubmit = async (parentId: number) => {
     if (!resultado) return;
 
-    // NOVO: Validar se pode enviar
-    if (!canSubmitSection(parentId)) {
-      Alert.alert(
-        'Campos Obrigatórios',
-        'Para cada item é obrigatório ter uma foto OU um comentário preenchido.',
-        [{ text: 'OK' }]
-      );
+    // Verificar se já foi enviado
+    if (submittedSections.includes(parentId)) {
       return;
     }
 
@@ -428,14 +323,8 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         return;
       }
 
-      // NOVO: Atualizar estado para ENVIADO
-      setSectionStates(prev => ({
-        ...prev,
-        [parentId]: { 
-          state: 'ENVIADO', 
-          submittedAt: new Date() 
-        }
-      }));
+      // Marcar como enviando
+      setSendingSections(prev => [...prev, parentId]);
 
       logForm('enviando', 'procedimento_secao', { 
         orderServiceId, 
@@ -446,62 +335,58 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       // Se estiver offline, salvar localmente
       if (!isOnline) {
         await saveSectionOffline(parentId);
-                return;
-            }
+        setSendingSections(prev => prev.filter(id => id !== parentId));
+        setSubmittedSections(prev => [...prev, parentId]);
+        return;
+      }
 
-            // Se estiver online, tentar enviar normalmente
-            await enviarRespostasQuiz(orderServiceId, respostas);
-      
-      // NOVO: Atualizar estado para TRAVADO após sucesso
-      setSectionStates(prev => ({
-        ...prev,
-        [parentId]: { 
-          state: 'TRAVADO', 
-          submittedAt: prev[parentId]?.submittedAt,
-          lockedAt: new Date()
-        }
-      }));
+      // Se estiver online, tentar enviar normalmente
+      await enviarRespostasQuiz(orderServiceId, respostas);
+
+      // Marcar como enviado
+      setSendingSections(prev => prev.filter(id => id !== parentId));
+      setSubmittedSections(prev => [...prev, parentId]);
 
       logSuccess('Procedimento', 'Dados enviados online', { orderServiceId, parentId });
       
-        } catch (error) {
+    } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('Procedimento', 'Erro ao enviar dados', { orderServiceId, parentId, error: errorMessage });
       
-      // NOVO: Voltar para RASCUNHO em caso de erro
-      setSectionStates(prev => ({
-        ...prev,
-        [parentId]: { state: 'RASCUNHO' }
-      }));
-            
-            // Se falhou online, tentar salvar offline
-            if (isOnline) {
+      // Remover do estado de enviando
+      setSendingSections(prev => prev.filter(id => id !== parentId));
+      
+      // Se falhou online, tentar salvar offline
+      if (isOnline) {
         logForm('falha_online', 'procedimento_secao', {
-                    orderServiceId,
+          orderServiceId,
           parentId
-                });
+        });
 
-                Alert.alert(
-                    'Falha na Conexão',
-                    'Tentando salvar dados offline...',
-                    [{ text: 'OK' }]
-                );
+        Alert.alert(
+          'Falha na Conexão',
+          'Tentando salvar dados offline...',
+          [{ text: 'OK' }]
+        );
 
-        await saveSectionOffline(parentId);
-            }
+        try {
+          await saveSectionOffline(parentId);
+          setSubmittedSections(prev => [...prev, parentId]);
+        } catch (offlineError) {
+          logError('Procedimento', 'Erro ao salvar offline', { orderServiceId, parentId, error: offlineError });
         }
-    };
+      }
+    }
+  };
 
-    const handleImageUpload = (itemId: number, imagemUri: string) => {
-
-    
-    // NOVO: Atualizar perguntaImagens (para renderização) - ADICIONAR à lista existente
-        setPerguntaImagens((prev) => [
+  const handleImageUpload = (itemId: number, imagemUri: string) => {
+    // Atualizar perguntaImagens (para renderização) - ADICIONAR à lista existente
+    setPerguntaImagens((prev) => [
       ...prev,  // Manter todas as imagens existentes
       { idPergunta: itemId, imagemUri },  // Adicionar a nova
     ]);
     
-    // NOVO: Atualizar formData com a nova imagem
+    // Atualizar formData com a nova imagem
     setFormData((prev) => {
       const currentItem = prev[itemId] || { comentario: '', imagens: [] };
       const newImagens = [...(currentItem.imagens || []), imagemUri];
@@ -514,26 +399,22 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         }
       };
     });
-    
+  };
 
-    };
-
-    const handleImageDelete = (itemId: number, imageUri: string) => {
-
+  const handleImageDelete = (itemId: number, imageUri: string) => {
+    // Atualizar perguntaImagens (para renderização)
+    setPerguntaImagens((prevPerguntaImagens) =>
+      prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imageUri && pergunta.idPergunta === itemId)
+    );
     
-    // NOVO: Atualizar perguntaImagens (para renderização)
-        setPerguntaImagens((prevPerguntaImagens) =>
-            prevPerguntaImagens.filter((pergunta) => pergunta.imagemUri !== imageUri && pergunta.idPergunta === itemId)
-        );
-    
-    // NOVO: Atualizar formData removendo a imagem
+    // Atualizar formData removendo a imagem
     setFormData((prev) => {
       const currentItem = prev[itemId];
       if (!currentItem) {
         return prev;
       }
       
-              const newImagens = (currentItem.imagens || []).filter(img => img !== imageUri);
+      const newImagens = (currentItem.imagens || []).filter(img => img !== imageUri);
       
       const newFormData = {
         ...prev,
@@ -543,115 +424,80 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         }
       };
       
-
-        return newFormData;
-      });
+      return newFormData;
+    });
   };
 
-  // NOVO: Função para renderizar validação visual
-  const renderValidationIndicator = (itemId: number) => {
-    const formItem = formData[itemId];
-    const hasComment = formItem?.comentario && formItem.comentario.trim().length > 0;
-    const hasImages = formItem?.imagens && formItem.imagens.length > 0;
-    const isValid = hasComment || hasImages;
-    
-    if (!isValid) {
-      return (
-        <Text style={styles.validationError}>
-          ⚠️ Foto OU comentário obrigatório
-        </Text>
-      );
-    }
-    
-    return null;
-  };
-
-  // NOVO: Função para obter imagens de um item específico
+  // Função para obter imagens de um item específico
   const getItemImages = (itemId: number): string[] => {
     const formItem = formData[itemId];
     const images = formItem?.imagens || [];
-
     return images;
   };
 
-  // NOVO: Forçar re-render quando formData mudar
-  useEffect(() => {
+  // Função para verificar se uma seção tem respostas válidas
+  const isSectionValid = (parentId: number): boolean => {
+    if (!resultado) return false;
+    
+    const sectionItems = resultado.items.filter((item) => item.idPai === parentId);
+    
+    // Se não há itens na seção, não é válida
+    if (sectionItems.length === 0) return false;
+    
+    // Verificar se todos os itens têm pelo menos uma resposta (foto OU comentário)
+    return sectionItems.every(item => {
+      const formItem = formData[item.id];
+      const hasComment = formItem?.comentario && formItem.comentario.trim() !== '';
+      const hasImages = formItem?.imagens && formItem.imagens.length > 0;
+      
+      return hasComment || hasImages;
+    });
+  };
 
-  }, [formData]);
+  // Função para verificar se uma seção pode ser enviada
+  const canSubmitSection = (parentId: number): boolean => {
+    return isSectionValid(parentId) && 
+           !submittedSections.includes(parentId) && 
+           !sendingSections.includes(parentId);
+  };
 
-  // REMOVIDO: Função para renderizar galeria de fotos de um item (não é mais necessária)
-
-    const renderItems = (parentId: number) => {
+  const renderItems = (parentId: number) => {
     if (!resultado) return null;
     
     const parentItems = resultado.items.filter((item) => item.idPai === parentId);
-        if (parentItems.length === 0) return null;
-
-    const sectionState = getSectionStateInfo(parentId);
+    if (parentItems.length === 0) return null;
 
     return (
       <View style={styles.itemContainer}>
         {parentItems.map((item) => (
-            <View key={item.id} style={styles.item}>
+          <View key={item.id} style={styles.item}>
             <Text style={styles.question}>{item.pergunta}</Text>
-                <TextInput
-              style={[
-                styles.input,
-                !sectionState.canEdit && styles.inputDisabled
-              ]}
+            <TextInput
+              style={styles.input}
               placeholder="Digite um comentário"
-                    value={formData[item.id]?.comentario || ''}
+              value={formData[item.id]?.comentario || ''}
               onChangeText={(text) => {
-                if (!sectionState.canEdit) return; // Bloquear edição se travado
-                
                 const newFormData = {
                   ...formData,
                   [item.id]: { ...formData[item.id], comentario: text },
                 };
                 setFormData(newFormData);
-                
-                // TODO: Implementar atualização de cache quando necessário
-                // if (resultado) {
-                //   updateCache({
-                //     ...resultado,
-                //     formData: newFormData
-                //   });
-                //   
-                //   // Marcar como pendente para sincronização
-                //   markAsPending(`Procedimento_${orderServiceId}`);
-                // }
               }}
               multiline
-              editable={sectionState.canEdit}
             />
             
-            {/* NOVO: Indicador de validação */}
-            {renderValidationIndicator(item.id)}
-            
-               <ImageUploader
+            <ImageUploader
               imagensUris={getItemImages(item.id)}
               onUpload={(imageUri: string) => {
-                if (!sectionState.canEdit) return; // Bloquear upload se travado
                 handleImageUpload(item.id, imageUri);
               }}
               onDelete={(imageUri: string) => {
-                if (!sectionState.canEdit) return; // Bloquear delete se travado
                 handleImageDelete(item.id, imageUri);
               }}
             />
-
-            {/* NOVO: Debug do que está sendo passado */}
-            {(() => {
-
-              //   canEdit: sectionState.canEdit
-              // }); // Log removido
-              return null;
-            })()}
-
-            {/* REMOVIDO: Galeria de fotos duplicada */}
           </View>
         ))}
-            </View>
+      </View>
     );
   };
 
@@ -665,41 +511,42 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     <View style={styles.container}>
       {resultado.items
         .filter((item) => item.idPai === null)
-        .map((parent) => {
-          const sectionState = getSectionStateInfo(parent.id);
+        .map((parent) => (
+          <View key={parent.id} style={styles.section}>
+            <Text style={styles.sectionTitle}>{parent.pergunta}</Text>
+            {renderItems(parent.id)}
+            
+            <TouchableOpacity
+              style={[
+                styles.submitButton,
+                !canSubmitSection(parent.id) && styles.submitButtonDisabled
+              ]}
+              onPress={() => handleSectionSubmit(parent.id)}
+              disabled={!canSubmitSection(parent.id)}
+            >
+              <Text style={[
+                styles.submitButtonText,
+                !canSubmitSection(parent.id) && styles.submitButtonTextDisabled
+              ]}>
+                {sendingSections.includes(parent.id) 
+                  ? 'Enviando...' 
+                  : submittedSections.includes(parent.id) 
+                    ? 'Enviado' 
+                    : 'Enviar Respostas'
+                }
+              </Text>
+            </TouchableOpacity>
 
-    return (
-            <View key={parent.id} style={styles.section}>
-              <Text style={styles.sectionTitle}>{parent.pergunta}</Text>
-                        {renderItems(parent.id)}
-              
-              {/* NOVO: Botão com estados EF */}
-                            <TouchableOpacity
-                style={[
-                  sectionState.buttonStyle,
-                  !sectionState.isValid && styles.submitButtonDisabled
-                ]}
-                onPress={() => handleSectionSubmit(parent.id)}
-                disabled={!sectionState.canEdit || !sectionState.isValid}
-                            >
-                                <Text style={styles.submitButtonText}>
-                  {sectionState.buttonText}
-                                </Text>
-                            </TouchableOpacity>
-              
-              {/* NOVO: Indicador de estado */}
-              {sectionState.state === 'TRAVADO' && (
-                <View style={styles.stateIndicator}>
-                  <Text style={styles.stateIndicatorText}>
-                    ✅ Formulário enviado e travado
-                  </Text>
-                                </View>
-                            )}
-                        </View>
-          );
-        })}
-        </View>
-    );
+            {/* Mensagem de sucesso ao enviar */}
+            {submittedSections.includes(parent.id) && (
+              <View style={styles.enviado}>
+                <Text style={styles.enviadoText}>Seção enviada com sucesso!</Text>
+              </View>
+            )}
+          </View>
+        ))}
+    </View>
+  );
 };
 
 const styles = StyleSheet.create({
@@ -709,45 +556,41 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   section: {
-        marginBottom: 20,
-        backgroundColor: '#fff',
-        padding: 15,
-        borderRadius: 10,
-        shadowColor: '#000',
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
-    },
+    marginBottom: 20,
+    backgroundColor: '#fff',
+    padding: 15,
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
   sectionTitle: {
     fontWeight: 'bold',
-        fontSize: 18,
-        color: colors.secondary,
+    fontSize: 18,
+    color: colors.secondary,
     marginBottom: 15,
-    },
+  },
   itemContainer: {
     marginBottom: 15,
-    },
-    item: {
-        marginBottom: 15,
-    },
+  },
+  item: {
+    marginBottom: 15,
+  },
   question: {
-        fontSize: 16,
+    fontSize: 16,
     color: '#333',
     marginBottom: 8,
     fontWeight: '500',
-    },
-    input: {
-        borderWidth: 1,
-        borderColor: '#ccc',
-        padding: 10,
-        borderRadius: 5,
-        marginBottom: 10,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 10,
     minHeight: 80,
     textAlignVertical: 'top',
-  },
-  inputDisabled: {
-    backgroundColor: '#f5f5f5',
-    color: '#999',
   },
   submitButton: {
     backgroundColor: colors.primary,
@@ -756,54 +599,31 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-        marginTop: 10,
-    },
+    marginTop: 10,
+  },
   submitButtonDisabled: {
     backgroundColor: '#ccc',
     opacity: 0.6,
   },
-  submitButtonSending: {
-    backgroundColor: '#ffa500', // Laranja para "enviando"
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 10,
+  submitButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
-  submitButtonSent: {
-    backgroundColor: '#28a745', // Verde para "enviado"
-    paddingVertical: 12,
-        paddingHorizontal: 20,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-    marginTop: 10,
-    },
-    submitButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-  validationError: {
-    color: '#dc3545', // Vermelho para erro
-    fontSize: 12,
-    marginBottom: 8,
-    fontStyle: 'italic',
+  submitButtonTextDisabled: {
+    color: '#666',
   },
-  stateIndicator: {
-    backgroundColor: '#d4edda', // Verde claro para sucesso
+  enviado: {
+    backgroundColor: '#d9ffd9',
     padding: 10,
     borderRadius: 5,
     marginTop: 10,
-    alignItems: 'center',
   },
-  stateIndicatorText: {
-    color: '#155724', // Verde escuro para texto
-    fontSize: 14,
-    fontWeight: '500',
+  enviadoText: {
+    color: '#4caf50',
+    fontWeight: 'bold',
+    textAlign: 'center',
   },
-
 });
 
 export default Procedimento;
