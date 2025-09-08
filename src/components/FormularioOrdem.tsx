@@ -261,6 +261,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   // Estados locais para formulário
   const [formData, setFormData] = useState<Record<number, { text: string; selected: string; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]);
+  const [sendingItems, setSendingItems] = useState<number[]>([]);
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
   
   // Hook para modo offline
@@ -359,7 +360,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         console.log('📸 [FormularioOrdem] Estado atualizado:', {
           quizId: id,
           totalImages: newState[id].length,
-          allImages: Object.keys(newState).map(k => ({ quizId: k, count: newState[k].length }))
+          allImages: Object.keys(newState).map(k => ({ quizId: k, count: newState[Number(k)].length }))
         });
         return newState;
       });
@@ -507,8 +508,16 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   };
 
   const handleSubmit = async (subItemId: number) => {
+    // Verificar se já foi enviado
+    if (submittedItems.includes(subItemId)) {
+      return;
+    }
+
     const resposta = prepareResponseData(subItemId);
     if (!resposta) return;
+
+    // Marcar como enviando
+    setSendingItems(prev => [...prev, subItemId]);
 
     logForm('enviando', 'formulario_ordem', { 
       orderServiceId, 
@@ -521,6 +530,8 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       // Se estiver offline, salvar localmente
       if (!isOnline) {
         await saveResponseOffline(resposta);
+        setSendingItems(prev => prev.filter(id => id !== subItemId));
+        setSubmittedItems(prev => [...prev, subItemId]);
         return;
       }
 
@@ -535,12 +546,17 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         resposta.imagensBase64 || [] // NOVO: Incluir imagens base64
       );
       
-      setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
+      // Marcar como enviado
+      setSendingItems(prev => prev.filter(id => id !== subItemId));
+      setSubmittedItems(prev => [...prev, subItemId]);
       logSuccess('FormularioOrdem', 'Dados enviados online', { orderServiceId, quizId: resposta.quizId });
       
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('FormularioOrdem', 'Erro ao enviar dados', { orderServiceId, quizId: resposta.quizId, error: errorMessage });
+      
+      // Remover do estado de enviando
+      setSendingItems(prev => prev.filter(id => id !== subItemId));
       
       // Se falhou online, tentar salvar offline
       if (isOnline) {
@@ -556,8 +572,14 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         );
 
         await saveResponseOffline(resposta);
+        setSubmittedItems(prev => [...prev, subItemId]);
       }
     }
+  };
+
+  // Função para verificar se um item pode ser enviado
+  const canSubmitItem = (itemId: number): boolean => {
+    return !submittedItems.includes(itemId) && !sendingItems.includes(itemId);
   };
 
   if (loading) return <Text>Carregando dados...</Text>;
@@ -626,12 +648,23 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
                       {/* Botão de Enviar */}
                       <TouchableOpacity
-                        style={styles.submitButton}
+                        style={[
+                          styles.submitButton,
+                          !canSubmitItem(subItem.id) && styles.submitButtonDisabled
+                        ]}
                         onPress={() => handleSubmit(subItem.id)}
-                        disabled={submittedItems.includes(subItem.id)}
+                        disabled={!canSubmitItem(subItem.id)}
                       >
-                        <Text style={styles.submitButtonText}>
-                          {submittedItems.includes(subItem.id) ? 'Enviado' : 'Enviar'}
+                        <Text style={[
+                          styles.submitButtonText,
+                          !canSubmitItem(subItem.id) && styles.submitButtonTextDisabled
+                        ]}>
+                          {sendingItems.includes(subItem.id) 
+                            ? 'Enviando...' 
+                            : submittedItems.includes(subItem.id) 
+                              ? 'Enviado' 
+                              : 'Enviar'
+                          }
                         </Text>
                       </TouchableOpacity>
 
@@ -738,6 +771,13 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  submitButtonDisabled: {
+    backgroundColor: '#ccc',
+    opacity: 0.6,
+  },
+  submitButtonTextDisabled: {
+    color: '#666',
   },
   // NOVO: Estilos para indicadores de base64
   convertingIndicator: {

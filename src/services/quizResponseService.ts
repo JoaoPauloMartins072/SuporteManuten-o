@@ -115,6 +115,7 @@ export const submitQuizResponse = async (
       formData.append("Observacao", observacao || '');
       formData.append("Reprovacao", reprovacao ? 'true' : 'false');
       formData.append("Response", responseValue);
+      
 
       arquivosUri.forEach(async (uri: string, index: number) => {
         const newImageUri = "file:///" + uri.split("file:/").join("");

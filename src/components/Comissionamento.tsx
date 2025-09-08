@@ -123,7 +123,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
   // Estados locais para formulário
   const [formData, setFormData] = useState<{ [key: number]: string }>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]);
-  const [saveStatus, setSaveStatus] = useState<Record<number, boolean>>({});
+  const [sendingItems, setSendingItems] = useState<number[]>([]);
   
   // Hook para modo offline
   const { saveOffline, isOnline } = useOfflineMode();
@@ -231,7 +231,6 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         );
       }
 
-      setSaveStatus(prev => ({ ...prev, [sectionId]: true }));
       logSuccess('Comissionamento', 'Dados salvos offline', { orderServiceId, sectionId });
       
       Alert.alert(
@@ -250,6 +249,11 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
   };
 
   const handleSectionSubmit = async (sectionId: number) => {
+    // Verificar se já foi enviado
+    if (submittedItems.includes(sectionId)) {
+      return;
+    }
+
     try {
       const { sectionResponses } = createSectionResponses(sectionId);
       
@@ -257,6 +261,9 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         Alert.alert('Aviso', 'Nenhuma resposta para enviar nesta seção.');
         return;
       }
+
+      // Marcar como enviando
+      setSendingItems(prev => [...prev, sectionId]);
 
       logForm('enviando', 'comissionamento_secao', { 
         orderServiceId, 
@@ -267,17 +274,25 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       // Se estiver offline, salvar localmente
       if (!isOnline) {
         await saveSectionOffline(sectionId);
+        setSendingItems(prev => prev.filter(id => id !== sectionId));
+        setSubmittedItems(prev => [...prev, sectionId]);
         return;
       }
 
       // Se estiver online, tentar enviar normalmente
       await enviarRespostasComissionamento(orderServiceId, sectionResponses);
-      setSaveStatus(prev => ({ ...prev, [sectionId]: true }));
+      
+      // Marcar como enviado
+      setSendingItems(prev => prev.filter(id => id !== sectionId));
+      setSubmittedItems(prev => [...prev, sectionId]);
       logSuccess('Comissionamento', 'Dados enviados online', { orderServiceId, sectionId });
       
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('Comissionamento', 'Erro ao enviar dados', { orderServiceId, sectionId, error: errorMessage });
+      
+      // Remover do estado de enviando
+      setSendingItems(prev => prev.filter(id => id !== sectionId));
       
       // Se falhou online, tentar salvar offline
       if (isOnline) {
@@ -293,8 +308,14 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         );
 
         await saveSectionOffline(sectionId);
+        setSubmittedItems(prev => [...prev, sectionId]);
       }
     }
+  };
+
+  // Função para verificar se uma seção pode ser enviada
+  const canSubmitSection = (sectionId: number): boolean => {
+    return !submittedItems.includes(sectionId) && !sendingItems.includes(sectionId);
   };
 
   if (loading) return <Text>Carregando...</Text>;
@@ -308,9 +329,6 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         {/* Título Documentações */}
         <View style={styles.titleContainer}>
           <Text style={styles.title}>{resultado.items.find(item => item.id === 1)?.pergunta}</Text>
-          <TouchableOpacity onPress={() => handleSectionSubmit(1)}>
-            <Icon name="save" size={20} color={saveStatus[1] ? '#0f0' : colors.secondary} />
-          </TouchableOpacity>
         </View>
         
         {/* Perguntas de Documentações */}
@@ -336,9 +354,6 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         {/* Título S-Net */}
         <View style={styles.titleContainer}>
           <Text style={styles.title}>{resultado.items.find(item => item.id === 6)?.pergunta}</Text>
-          <TouchableOpacity onPress={() => handleSectionSubmit(6)}>
-            <Icon name="save" size={20} color={saveStatus[6] ? '#0f0' : colors.secondary} />
-          </TouchableOpacity>
         </View>
         
         {/* Perguntas de S-Net */}
@@ -360,12 +375,23 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         
         <View style={styles.submitButtonContainer}>
           <TouchableOpacity
-            style={styles.submitButton}
+            style={[
+              styles.submitButton,
+              !canSubmitSection(6) && styles.submitButtonDisabled
+            ]}
             onPress={() => handleSectionSubmit(6)}
-            disabled={submittedItems.includes(6)}
+            disabled={!canSubmitSection(6)}
           >
-            <Text style={styles.submitButtonText}>
-              {submittedItems.includes(6) ? 'Enviado' : 'Enviar Respostas'}
+            <Text style={[
+              styles.submitButtonText,
+              !canSubmitSection(6) && styles.submitButtonTextDisabled
+            ]}>
+              {sendingItems.includes(6) 
+                ? 'Enviando...' 
+                : submittedItems.includes(6) 
+                  ? 'Enviado' 
+                  : 'Enviar Respostas'
+              }
             </Text>
           </TouchableOpacity>
           {submittedItems.includes(6) && (
@@ -431,6 +457,13 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  submitButtonDisabled: {
+    backgroundColor: '#ccc',
+    opacity: 0.6,
+  },
+  submitButtonTextDisabled: {
+    color: '#666',
   },
   enviado: {
     backgroundColor: '#d9ffd9',
