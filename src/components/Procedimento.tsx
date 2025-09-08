@@ -5,6 +5,7 @@ import ImageUploader from './ImageUploader';
 import { ProcedimentoProps, QuizImageItem, PerguntaImagem } from '../types/interfaces/ProcedimentoInterfaces';
 import { Response } from '../types/interfaces/ResponseInterface';
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
+import { submitQuizResponse } from '../services/quizResponseService';
 import { fetchProcedimentoQuestions, fetchQuizImageUrl } from '../services/quizService';
 // import { useOfflineMode } from '../hooks/useOfflineMode';
 // import OfflineResponseService from '../services/offlineResponseService';
@@ -12,6 +13,8 @@ import { useCacheSync } from '../context/CacheSyncContext';
 import { logForm, logError, logSuccess } from '../utils/logging/logger';
 import SimpleCacheService from '../services/simpleCacheService';
 import { useOfflineData } from '../hooks/useOfflineData';
+import { useImageBase64 } from '../hooks/useImageBase64';
+import { ImageBase64Data } from '../services/imageBase64Service';
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<{ items: QuizImageItem[]; formData: Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>; perguntaImagens: PerguntaImagem[] }>({ items: [], formData: {}, perguntaImagens: [] });
@@ -21,9 +24,23 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   // Hook para verificar dados offline
   const { isAvailable: hasOfflineData, data: offlineData, isLoading: offlineLoading } = useOfflineData(orderServiceId);
   
+  // Hook para conversão de imagens base64
+  const {
+    convertToBase64,
+    convertToUri,
+    createFormImageData,
+    convertArrayToBase64,
+    convertArrayToUris,
+    converting,
+    error: imageError
+  } = useImageBase64();
+  
   // Estados para controle do botão de enviar
   const [submittedSections, setSubmittedSections] = useState<number[]>([]);
   const [sendingSections, setSendingSections] = useState<number[]>([]);
+  
+  // Estado para armazenar imagens base64 por pergunta
+  const [procedimentoImagesBase64, setProcedimentoImagesBase64] = useState<Record<number, ImageBase64Data[]>>({});
 
   // Função para carregar dados diretamente da API
   const loadData = async () => {
@@ -251,10 +268,26 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       .filter((item) => item.idPai === parentId)
       .map((item) => {
         const formItem = formData[item.id];
+        const base64Images = procedimentoImagesBase64[item.id] || [];
+        
+        console.log('📋 [Procedimento] Preparando dados para envio:', {
+          quizId: item.id,
+          parentId,
+          observacao: formItem?.comentario || '',
+          base64ImagesCount: base64Images.length,
+          base64Images: base64Images.map(img => ({
+            id: img.id,
+            fileName: img.fileName,
+            size: img.size,
+            mimeType: img.mimeType
+          }))
+        });
+        
         return {
           quizReportId: item.id,
           observacao: formItem?.comentario || '',
           imagens: formItem?.imagens || [],
+          imagensBase64: base64Images
         };
       });
   };
@@ -281,7 +314,8 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         resposta: 'N/OK',
         reprovacao: false,
         observacao: resposta.observacao,
-        imagens: resposta.imagens.map(id => ({ id: String(id), uri: '' }))
+        imagens: resposta.imagens.map(id => ({ id: String(id), uri: '' })),
+        imagensBase64: resposta.imagensBase64 || []
       }));
       console.log('📱 [Procedimento] Salvando respostas offline (simulado):', responsesArray.length);
 
@@ -341,7 +375,18 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       }
 
       // Se estiver online, tentar enviar normalmente
-      await enviarRespostasQuiz(orderServiceId, respostas);
+      // Enviar cada resposta individualmente com base64
+      for (const resposta of respostas) {
+        await submitQuizResponse(
+          orderServiceId,
+          resposta.quizReportId,
+          resposta.observacao || '',
+          false, // reprovacao
+          'OK', // responseValue
+          [], // arquivosUri (vazio, usando base64)
+          resposta.imagensBase64 || [] // imagensBase64
+        );
+      }
 
       // Marcar como enviado
       setSendingSections(prev => prev.filter(id => id !== parentId));
@@ -379,26 +424,71 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     }
   };
 
-  const handleImageUpload = (itemId: number, imagemUri: string) => {
-    // Atualizar perguntaImagens (para renderização) - ADICIONAR à lista existente
-    setPerguntaImagens((prev) => [
-      ...prev,  // Manter todas as imagens existentes
-      { idPergunta: itemId, imagemUri },  // Adicionar a nova
-    ]);
-    
-    // Atualizar formData com a nova imagem
-    setFormData((prev) => {
-      const currentItem = prev[itemId] || { comentario: '', imagens: [] };
-      const newImagens = [...(currentItem.imagens || []), imagemUri];
-      
-      return {
-        ...prev,
-        [itemId]: {
-          ...currentItem,
-          imagens: newImagens
-        }
-      };
-    });
+  const handleImageUpload = async (itemId: number, imagemUri: string) => {
+    try {
+      logForm('iniciando_upload_imagem', 'procedimento', { orderServiceId, quizId: itemId });
+
+      // Converter para base64
+      const imageData = await createFormImageData(imagemUri, `procedimento_${itemId}_${Date.now()}.jpg`);
+
+      console.log('🖼️ [Procedimento] Imagem convertida para base64:', {
+        quizId: itemId,
+        imageId: imageData.id,
+        fileName: imageData.fileName,
+        size: imageData.size,
+        mimeType: imageData.mimeType,
+        base64Length: imageData.base64.length
+      });
+
+      // Atualizar estado das imagens base64
+      setProcedimentoImagesBase64(prev => {
+        const newState = {
+          ...prev,
+          [itemId]: [...(prev[itemId] || []), imageData]
+        };
+        console.log('📸 [Procedimento] Estado atualizado:', {
+          quizId: itemId,
+          totalImages: newState[itemId].length,
+          allImages: Object.keys(newState).map(k => ({ quizId: k, count: newState[Number(k)].length }))
+        });
+        return newState;
+      });
+
+      // Converter para URI para exibição
+      const displayUri = convertToUri(imageData.base64);
+
+      // Atualizar perguntaImagens para exibição
+      const newPerguntaImagens = [
+        ...perguntaImagens,
+        { idPergunta: itemId, imagemUri: displayUri }
+      ];
+      setPerguntaImagens(newPerguntaImagens);
+
+      // Atualizar formData (para compatibilidade)
+      setFormData((prev) => {
+        const currentItem = prev[itemId] || { comentario: '', imagens: [] };
+        const newImagens = [...(currentItem.imagens || []), displayUri];
+        
+        return {
+          ...prev,
+          [itemId]: {
+            ...currentItem,
+            imagens: newImagens
+          }
+        };
+      });
+
+      logSuccess('Procedimento', 'Imagem convertida para base64', {
+        orderServiceId,
+        quizId: itemId,
+        imageId: imageData.id,
+        size: imageData.size
+      });
+
+    } catch (error) {
+      logError('Procedimento', 'Erro ao converter imagem', { orderServiceId, quizId: itemId, error });
+      Alert.alert('Erro', 'Falha ao processar imagem. Tente novamente.');
+    }
   };
 
   const handleImageDelete = (itemId: number, imageUri: string) => {
@@ -425,6 +515,18 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       };
       
       return newFormData;
+    });
+
+    // Remover da base64 também (encontrar pelo URI convertido)
+    setProcedimentoImagesBase64(prev => {
+      const newState = { ...prev };
+      if (newState[itemId]) {
+        newState[itemId] = newState[itemId].filter(img => {
+          const convertedUri = convertToUri(img.base64);
+          return convertedUri !== imageUri;
+        });
+      }
+      return newState;
     });
   };
 
@@ -509,6 +611,20 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
   return (
     <View style={styles.container}>
+      {/* Indicador de conversão de imagens */}
+      {converting && (
+        <View style={styles.convertingIndicator}>
+          <Text style={styles.convertingText}>Convertendo imagem...</Text>
+        </View>
+      )}
+
+      {/* Indicador de erro de imagem */}
+      {imageError && (
+        <View style={styles.errorIndicator}>
+          <Text style={styles.errorText}>Erro: {imageError}</Text>
+        </View>
+      )}
+
       {resultado.items
         .filter((item) => item.idPai === null)
         .map((parent) => (
@@ -622,6 +738,33 @@ const styles = StyleSheet.create({
   enviadoText: {
     color: '#4caf50',
     fontWeight: 'bold',
+    textAlign: 'center',
+  },
+  // Indicadores de conversão de imagens
+  convertingIndicator: {
+    backgroundColor: '#e3f2fd',
+    padding: 12,
+    margin: 8,
+    borderRadius: 8,
+    borderLeftWidth: 4,
+    borderLeftColor: '#2196f3',
+  },
+  convertingText: {
+    color: '#1976d2',
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  errorIndicator: {
+    backgroundColor: '#ffebee',
+    padding: 12,
+    margin: 8,
+    borderRadius: 8,
+    borderLeftWidth: 4,
+    borderLeftColor: '#f44336',
+  },
+  errorText: {
+    color: '#d32f2f',
+    fontWeight: '500',
     textAlign: 'center',
   },
 });

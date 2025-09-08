@@ -7,6 +7,8 @@ import OfflineResponseService from '../services/offlineResponseService';
 import { submitQuizResponse } from '../services/quizResponseService';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { useOfflineData } from '../hooks/useOfflineData';
+import { useImageBase64 } from '../hooks/useImageBase64';
+import { ImageBase64Service, ImageBase64Data } from '../services/imageBase64Service';
 import { QuizApiResponse, FormularioOrdemProps, PerguntaImagem, QuizResponseImage } from '../types/interfaces/FormularioInterfaces';
 import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../services/quizService';
 import { useCacheSync } from '../context/CacheSyncContext';
@@ -27,6 +29,20 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   // Hook para verificar dados offline
   const { isAvailable: hasOfflineData, data: offlineData, isLoading: offlineLoading } = useOfflineData(orderServiceId);
 
+  // Hook para gerenciar imagens base64
+  const { 
+    convertToBase64, 
+    convertToUri, 
+    createFormImageData,
+    convertArrayToBase64,
+    convertArrayToUris,
+    converting,
+    error: imageError 
+  } = useImageBase64();
+
+  // Estado para armazenar imagens em base64 por pergunta
+  const [formImagesBase64, setFormImagesBase64] = useState<Record<number, ImageBase64Data[]>>({});
+
   // Função para buscar imagens (movida para cima)
   const fetchImage = async (imageId: string) => {
     try {
@@ -39,29 +55,60 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }
   };
 
-  // Função para carregar imagens das respostas salvas
-  const loadSavedResponseImages = async (savedResponses: any[]): Promise<PerguntaImagem[]> => {
-    const fetchImagePromises: Promise<PerguntaImagem | null>[] = [];
+  // Função para carregar imagens das respostas salvas (modificada para base64)
+  const loadSavedResponseImages = async (savedResponses: any[]): Promise<{ perguntaImagens: PerguntaImagem[], formImagesBase64: Record<number, ImageBase64Data[]> }> => {
+    const perguntaImagens: PerguntaImagem[] = [];
+    const formImagesBase64: Record<number, ImageBase64Data[]> = {};
     
     for (const response of savedResponses) {
       if (response.imagens && response.imagens.length > 0) {
+        const base64Images: ImageBase64Data[] = [];
+        
         for (const image of response.imagens) {
-          fetchImagePromises.push(
-            fetchImage(image.id).then((imagemUrl) => 
-              imagemUrl ? {
+          if (image.base64) {
+            // Imagem já está em base64
+            const imageData: ImageBase64Data = {
+              id: image.id,
+              fileName: image.fileName || `image_${image.id}.jpg`,
+              base64: image.base64,
+              mimeType: image.mimeType || 'image/jpeg',
+              size: image.size || 0,
+              uploadedAt: image.uploadedAt || new Date().toISOString()
+            };
+            
+            base64Images.push(imageData);
+            
+            // Converter para URI para exibição
+            const displayUri = convertToUri(image.base64);
+            perguntaImagens.push({
+              idPergunta: response.quizId,
+              imagemUri: displayUri
+            });
+          } else if (image.url) {
+            // Imagem está como URL, converter para base64
+            try {
+              const imageData = await createFormImageData(image.url, image.fileName || `image_${image.id}.jpg`);
+              base64Images.push(imageData);
+              
+              // Converter para URI para exibição
+              const displayUri = convertToUri(imageData.base64);
+              perguntaImagens.push({
                 idPergunta: response.quizId,
-                imagemUri: imagemUrl,
-              } : null
-            )
-          );
+                imagemUri: displayUri
+              });
+            } catch (error) {
+              logError('FormularioOrdem', 'Erro ao converter URL para base64', { imageId: image.id, error });
+            }
+          }
+        }
+        
+        if (base64Images.length > 0) {
+          formImagesBase64[response.quizId] = base64Images;
         }
       }
     }
     
-    const perguntasImagensQuiz = (await Promise.all(fetchImagePromises))
-      .filter((item): item is PerguntaImagem => item !== null);
-    
-    return perguntasImagensQuiz;
+    return { perguntaImagens, formImagesBase64 };
   };
 
   // Função para processar respostas salvas
@@ -110,8 +157,11 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         // Processar respostas salvas
         const initialFormData = processSavedResponses(savedResponses);
 
-        // Para dados offline, não precisamos carregar imagens da API
-        const perguntasImagensQuiz: PerguntaImagem[] = [];
+        // Carregar imagens das respostas salvas (modificado para base64)
+        const { perguntaImagens: perguntasImagensQuiz, formImagesBase64: loadedFormImagesBase64 } = await loadSavedResponseImages(savedResponses);
+        
+        // Atualizar estado das imagens base64
+        setFormImagesBase64(loadedFormImagesBase64);
 
         setResultado({
           ...quizData,
@@ -151,8 +201,11 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       // Processar respostas salvas
       const initialFormData = processSavedResponses(savedResponses);
 
-      // Pré-carregar URLs das imagens
-      const perguntasImagensQuiz = await loadSavedResponseImages(savedResponses || []);
+      // Pré-carregar URLs das imagens (modificado para base64)
+      const { perguntaImagens: perguntasImagensQuiz, formImagesBase64: loadedFormImagesBase64 } = await loadSavedResponseImages(savedResponses || []);
+      
+      // Atualizar estado das imagens base64
+      setFormImagesBase64(loadedFormImagesBase64);
       
       // Console.log personalizado - Array de objetos do cache (Form1)
       console.log('📱 [FORM1 FORMULÁRIO] Cache (perguntas e respostas):', {
@@ -281,49 +334,147 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     updateFormData(id, { selected: value });
   };
 
-  const handleImageUpload = (id: number, imagemUri: string) => {
-    const newPerguntaImagens = [
-      ...perguntaImagens,
-      { idPergunta: id, imagemUri }
-    ];
-    setPerguntaImagens(newPerguntaImagens);
-    
-    // Marcar como pendente para sincronização
-    markAsPending(`FormularioOrdem_${orderServiceId}`);
+  const handleImageUpload = async (id: number, imagemUri: string) => {
+    try {
+      logForm('iniciando_upload_imagem', 'formulario_ordem', { orderServiceId, quizId: id });
+      
+      // Converter para base64
+      const imageData = await createFormImageData(imagemUri, `form_${id}_${Date.now()}.jpg`);
+      
+      console.log('🖼️ [FormularioOrdem] Imagem convertida para base64:', {
+        quizId: id,
+        imageId: imageData.id,
+        fileName: imageData.fileName,
+        size: imageData.size,
+        mimeType: imageData.mimeType,
+        base64Length: imageData.base64.length
+      });
+      
+      // Atualizar estado das imagens base64
+      setFormImagesBase64(prev => {
+        const newState = {
+          ...prev,
+          [id]: [...(prev[id] || []), imageData]
+        };
+        console.log('📸 [FormularioOrdem] Estado atualizado:', {
+          quizId: id,
+          totalImages: newState[id].length,
+          allImages: Object.keys(newState).map(k => ({ quizId: k, count: newState[k].length }))
+        });
+        return newState;
+      });
+      
+      // Converter para URI para exibição
+      const displayUri = convertToUri(imageData.base64);
+      
+      // Atualizar perguntaImagens para exibição
+      const newPerguntaImagens = [
+        ...perguntaImagens,
+        { idPergunta: id, imagemUri: displayUri }
+      ];
+      setPerguntaImagens(newPerguntaImagens);
+      
+      // Marcar como pendente para sincronização
+      markAsPending(`FormularioOrdem_${orderServiceId}`);
+      
+      logSuccess('FormularioOrdem', 'Imagem convertida para base64', { 
+        orderServiceId, 
+        quizId: id, 
+        imageId: imageData.id,
+        size: imageData.size 
+      });
+      
+    } catch (error) {
+      logError('FormularioOrdem', 'Erro ao converter imagem', { orderServiceId, quizId: id, error });
+      Alert.alert('Erro', 'Falha ao processar imagem. Tente novamente.');
+    }
   };
 
   const handleImageDelete = (id: number, imagemUri: string) => {
-    const newPerguntaImagens = perguntaImagens.filter(
-      (pergunta) => pergunta.imagemUri !== imagemUri && pergunta.idPergunta === id
-    );
-    setPerguntaImagens(newPerguntaImagens);
-    
-    // Marcar como pendente para sincronização
-    markAsPending(`FormularioOrdem_${orderServiceId}`);
+    try {
+      logForm('deletando_imagem', 'formulario_ordem', { orderServiceId, quizId: id });
+      
+      // Remover do estado das imagens base64
+      setFormImagesBase64(prev => ({
+        ...prev,
+        [id]: (prev[id] || []).filter(img => convertToUri(img.base64) !== imagemUri)
+      }));
+      
+      // Remover das perguntaImagens para exibição
+      const newPerguntaImagens = perguntaImagens.filter(
+        (pergunta) => pergunta.imagemUri !== imagemUri && pergunta.idPergunta === id
+      );
+      setPerguntaImagens(newPerguntaImagens);
+      
+      // Marcar como pendente para sincronização
+      markAsPending(`FormularioOrdem_${orderServiceId}`);
+      
+      logSuccess('FormularioOrdem', 'Imagem deletada', { orderServiceId, quizId: id });
+      
+    } catch (error) {
+      logError('FormularioOrdem', 'Erro ao deletar imagem', { orderServiceId, quizId: id, error });
+    }
   };
 
-  // Função para preparar dados da resposta
+  // Função para preparar dados da resposta (modificada para base64)
   const prepareResponseData = (subItemId: number) => {
     const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
     const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
+    const base64Images = formImagesBase64[subItemId] || [];
+
+    console.log('📋 [FormularioOrdem] Preparando dados para envio:', {
+      subItemId,
+      itemToSubmit: itemToSubmit?.id,
+      perguntasCount: perguntas.length,
+      base64ImagesCount: base64Images.length,
+      base64Images: base64Images.map(img => ({
+        id: img.id,
+        fileName: img.fileName,
+        size: img.size,
+        mimeType: img.mimeType
+      }))
+    });
 
     if (!itemToSubmit) return null;
 
-    return {
+    const responseData = {
       orderServiceId: orderServiceId,
       quizId: itemToSubmit.id,
       response: formData[itemToSubmit.id]?.selected || 'N/OK',
-      ArquivosUri: perguntas.map(pergunta => pergunta.imagemUri),
+      ArquivosUri: perguntas.map(pergunta => pergunta.imagemUri), // Para compatibilidade
       observacao: formData[itemToSubmit.id]?.text || '',
+      imagensBase64: base64Images, // NOVO: Incluir imagens base64
     };
+
+    console.log('📤 [FormularioOrdem] Dados finais para envio:', {
+      ...responseData,
+      imagensBase64: responseData.imagensBase64.map(img => ({
+        id: img.id,
+        fileName: img.fileName,
+        size: img.size,
+        base64Length: img.base64.length
+      }))
+    });
+
+    return responseData;
   };
 
-  // Função para salvar resposta offline
+  // Função para salvar resposta offline (modificada para base64)
   const saveResponseOffline = async (resposta: any) => {
     logForm('salvando_offline', 'formulario_ordem', {
       orderServiceId: resposta.orderServiceId,
       quizId: resposta.quizId
     });
+
+    // Preparar imagens para salvar offline
+    const imagensParaSalvar = resposta.imagensBase64?.map((img: ImageBase64Data) => ({
+      id: img.id,
+      fileName: img.fileName,
+      base64: img.base64,
+      mimeType: img.mimeType,
+      size: img.size,
+      uploadedAt: img.uploadedAt
+    })) || [];
 
     // Salvar no cache offline
     await OfflineResponseService.saveResponse({
@@ -332,12 +483,10 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       resposta: resposta.response,
       reprovacao: false, // Campo removido - sempre false
       observacao: resposta.observacao,
-      imagens: resposta.ArquivosUri
-        .filter((uri: any): uri is string => typeof uri === 'string')
-        .map((uri: string) => ({ id: Date.now().toString(), uri }))
+      imagens: imagensParaSalvar // NOVO: Salvar com base64
     });
 
-    // Salvar no sistema offline
+    // Salvar no sistema offline (manter compatibilidade)
     await saveOffline(
       resposta.orderServiceId,
       resposta.quizId,
@@ -375,14 +524,15 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         return;
       }
 
-      // Se estiver online, tentar enviar normalmente
+      // Se estiver online, tentar enviar normalmente (modificado para base64)
       await submitQuizResponse(
         resposta.orderServiceId,
         resposta.quizId,
         resposta.observacao,
         false, // reprovacao sempre false agora
         resposta.response,
-        resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string')
+        resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string'),
+        resposta.imagensBase64 || [] // NOVO: Incluir imagens base64
       );
       
       setSubmittedItems((prevSubmittedItems) => [...prevSubmittedItems, subItemId]);
@@ -415,6 +565,20 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
   return (
     <View style={styles.container}>
+      {/* Indicador de conversão de imagens */}
+      {converting && (
+        <View style={styles.convertingIndicator}>
+          <Text style={styles.convertingText}>Convertendo imagem...</Text>
+        </View>
+      )}
+      
+      {/* Indicador de erro de imagem */}
+      {imageError && (
+        <View style={styles.errorIndicator}>
+          <Text style={styles.errorText}>Erro: {imageError}</Text>
+        </View>
+      )}
+      
       {resultado && resultado.items && (
         <View>
           {resultado.items
@@ -573,6 +737,31 @@ const styles = StyleSheet.create({
   submitButtonText: {
     color: '#fff',
     fontSize: 16,
+    fontWeight: 'bold',
+  },
+  // NOVO: Estilos para indicadores de base64
+  convertingIndicator: {
+    backgroundColor: '#e3f2fd',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 10,
+    alignItems: 'center',
+  },
+  convertingText: {
+    color: '#1976d2',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  errorIndicator: {
+    backgroundColor: '#ffebee',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 10,
+    alignItems: 'center',
+  },
+  errorText: {
+    color: '#d32f2f',
+    fontSize: 14,
     fontWeight: 'bold',
   },
 });
