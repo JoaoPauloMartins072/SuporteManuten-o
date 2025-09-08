@@ -577,9 +577,22 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     }
   };
 
+  // Função para verificar se um item tem dados válidos (foto ou comentário)
+  const isItemValid = (itemId: number): boolean => {
+    const itemData = formData[itemId];
+    if (!itemData) return false;
+    
+    const hasComment = itemData.text && itemData.text.trim() !== '';
+    const hasImages = formImagesBase64[itemId] && formImagesBase64[itemId].length > 0;
+    
+    return hasComment || hasImages;
+  };
+
   // Função para verificar se um item pode ser enviado
   const canSubmitItem = (itemId: number): boolean => {
-    return !submittedItems.includes(itemId) && !sendingItems.includes(itemId);
+    return isItemValid(itemId) && 
+           !submittedItems.includes(itemId) && 
+           !sendingItems.includes(itemId);
   };
 
   if (loading) return <Text>Carregando dados...</Text>;
@@ -645,6 +658,15 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                         imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItem.id).map((pergunta) => pergunta.imagemUri || '')}
                         onUpload={(imageUri: string) => handleImageUpload(subItem.id, imageUri)} 
                         onDelete={(imageUri: string) => handleImageDelete(subItem.id, imageUri)}/>
+
+                      {/* Mensagem de validação */}
+                      {!isItemValid(subItem.id) && !submittedItems.includes(subItem.id) && (
+                        <View style={styles.validationMessage}>
+                          <Text style={styles.validationText}>
+                            ⚠️ Foto ou Comentário são obrigatórios
+                          </Text>
+                        </View>
+                      )}
 
                       {/* Botão de Enviar */}
                       <TouchableOpacity
@@ -745,6 +767,20 @@ const styles = StyleSheet.create({
   enviadoText: {
     color: '#4caf50', // Texto verde para sucesso
     fontWeight: 'bold',
+  },
+  validationMessage: {
+    backgroundColor: '#fff3cd',
+    borderColor: '#ffeaa7',
+    borderWidth: 1,
+    borderRadius: 5,
+    padding: 10,
+    marginTop: 10,
+  },
+  validationText: {
+    color: '#856404',
+    fontSize: 14,
+    textAlign: 'center',
+    fontWeight: '500',
   },
   imageContainer: {
     flexDirection: 'row',

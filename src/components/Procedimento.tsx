@@ -632,6 +632,15 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             <Text style={styles.sectionTitle}>{parent.pergunta}</Text>
             {renderItems(parent.id)}
             
+            {/* Mensagem de validação */}
+            {!isSectionValid(parent.id) && !submittedSections.includes(parent.id) && (
+              <View style={styles.validationMessage}>
+                <Text style={styles.validationText}>
+                  ⚠️ Foto ou Comentário são obrigatórios para cada pergunta
+                </Text>
+              </View>
+            )}
+
             <TouchableOpacity
               style={[
                 styles.submitButton,
@@ -739,6 +748,20 @@ const styles = StyleSheet.create({
     color: '#4caf50',
     fontWeight: 'bold',
     textAlign: 'center',
+  },
+  validationMessage: {
+    backgroundColor: '#fff3cd',
+    borderColor: '#ffeaa7',
+    borderWidth: 1,
+    borderRadius: 5,
+    padding: 10,
+    marginTop: 10,
+  },
+  validationText: {
+    color: '#856404',
+    fontSize: 14,
+    textAlign: 'center',
+    fontWeight: '500',
   },
   // Indicadores de conversão de imagens
   convertingIndicator: {
