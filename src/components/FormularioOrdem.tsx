@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, memo, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
 import Select from './Select';
 import { colors } from '../../assets/theme';
@@ -14,6 +14,12 @@ import { fetchQuizData, fetchQuizImageUrl, fetchSavedResponses } from '../servic
 import { useCacheSync } from '../context/CacheSyncContext';
 import { logForm, logCache, logQueue, logError, logSuccess } from '../utils/logging/logger';
 
+// Import do componente de validação (teste)
+import { ValidationMessage } from './common/ValidationMessage';
+
+// Hook de botões será usado futuramente
+// import { useButtonStates } from '../hooks/useButtonStates';
+
 // Interface estendida para incluir dados do formulário
 interface FormularioOrdemData extends QuizApiResponse {
   formData: Record<number, { text: string; selected: string; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>;
@@ -24,7 +30,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   // Estados locais simplificados
   const [resultado, setResultado] = useState<FormularioOrdemData>({ items: [], formData: {}, perguntaImagens: [], resultado: '' });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<any>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   // Hook para verificar dados offline
   const { isAvailable: hasOfflineData, data: offlineData, isLoading: offlineLoading } = useOfflineData(orderServiceId);
@@ -39,6 +45,13 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     converting,
     error: imageError 
   } = useImageBase64();
+
+  // Hook para gerenciar estados de botão (será usado futuramente)
+  // const buttonStates = useButtonStates({
+  //   submittingText: 'Enviando...',
+  //   submittedText: 'Enviado',
+  //   defaultText: 'Enviar'
+  // });
 
   // Estado para armazenar imagens em base64 por pergunta
   const [formImagesBase64, setFormImagesBase64] = useState<Record<number, ImageBase64Data[]>>({});
@@ -246,7 +259,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('FormularioOrdem', 'Erro ao carregar dados', { orderServiceId, error: errorMessage });
-      setError(error);
+      setError(error instanceof Error ? error : new Error(String(error)));
       setResultado({ items: [], formData: {}, perguntaImagens: [], resultado: '' });
     } finally {
       setLoading(false);
@@ -507,7 +520,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     );
   };
 
-  const handleSubmit = async (subItemId: number) => {
+  const handleSubmit = useCallback(async (subItemId: number) => {
     // Verificar se já foi enviado
     if (submittedItems.includes(subItemId)) {
       return;
@@ -575,7 +588,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         setSubmittedItems(prev => [...prev, subItemId]);
       }
     }
-  };
+  }, [submittedItems, sendingItems, formData, formImagesBase64, orderServiceId, saveOffline, isOnline]);
 
   // Função para verificar se um item tem dados válidos (foto ou comentário)
   const isItemValid = (itemId: number): boolean => {
@@ -659,14 +672,14 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                         onUpload={(imageUri: string) => handleImageUpload(subItem.id, imageUri)} 
                         onDelete={(imageUri: string) => handleImageDelete(subItem.id, imageUri)}/>
 
-                      {/* Mensagem de validação */}
-                      {!isItemValid(subItem.id) && !submittedItems.includes(subItem.id) && (
-                        <View style={styles.validationMessage}>
-                          <Text style={styles.validationText}>
-                            ⚠️ Foto ou Comentário são obrigatórios
-                          </Text>
-                        </View>
-                      )}
+                      {/* Mensagem de validação - TESTE COM NOVO COMPONENTE */}
+                      <ValidationMessage
+                        message="⚠️ Foto ou Comentário são obrigatórios"
+                        type="warning"
+                        visible={!isItemValid(subItem.id) && !submittedItems.includes(subItem.id)}
+                        style={styles.validationMessage}
+                        textStyle={styles.validationText}
+                      />
 
                       {/* Botão de Enviar */}
                       <TouchableOpacity
@@ -842,4 +855,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default FormularioOrdem;
+export default memo(FormularioOrdem);

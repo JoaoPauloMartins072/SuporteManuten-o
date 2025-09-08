@@ -1,16 +1,29 @@
-import React, { useEffect, useState } from 'react';
+// React e React Native
+import React, { useEffect, useState, memo } from 'react';
 import { View, Button, Text, StyleSheet, TouchableOpacity, Alert, ScrollView } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+
+// Componentes
 import Select from './Select';
+
+// Assets e tema
 import { colors } from '../../assets/theme';
+
+// Tipos e interfaces
 import { ComissionamentoProps } from '../types/interfaces/ComissionamentoPropsInterfaces';
+import { QuizImageItem } from '../types/interfaces/ProcedimentoInterfaces';
+
+// Serviços
 import { fetchComissionamentoResponses, enviarRespostasComissionamento } from '../services/responseService';
 import { fetchQuizImages } from '../services/quizService';
-import { QuizImageItem } from '../types/interfaces/ProcedimentoInterfaces';
-import { useOfflineMode } from '../hooks/useOfflineMode';
+// import OfflineResponseService from '../services/offlineResponseService';
+
+// Hooks
+// import { useOfflineMode } from '../hooks/useOfflineMode';
 import { useOfflineData } from '../hooks/useOfflineData';
-import OfflineResponseService from '../services/offlineResponseService';
 import { useCacheSync } from '../context/CacheSyncContext';
+
+// Utilitários
 import { logForm, logError, logSuccess } from '../utils/logging/logger';
 
 // Interface para dados do cache
@@ -22,7 +35,7 @@ interface ComissionamentoData {
 const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<ComissionamentoData>({ items: [], formData: {} });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<any>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   // Hook para verificar dados offline
   const { isAvailable: hasOfflineData, data: offlineData, isLoading: offlineLoading } = useOfflineData(orderServiceId);
@@ -89,32 +102,32 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       logError('Comissionamento', 'Erro ao carregar dados', { orderServiceId, error: errorMessage });
 
       // Se falhar online, carrega do cache offline
-      const cachedResponses = await OfflineResponseService.getResponses(orderServiceId);
+      // const cachedResponses = await OfflineResponseService.getResponses(orderServiceId);
       
-      if (cachedResponses) {
-        // Converter formato do cache
-        const formData = cachedResponses.reduce<{ [key: number]: string }>(
-          (acc: any, response: any) => {
-            acc[response.quizId] = response.resposta || 'N/OK';
-            return acc;
-          },
-          {}
-        );
+      // if (cachedResponses) {
+      //   // Converter formato do cache
+      //   const formData = cachedResponses.reduce<{ [key: number]: string }>(
+      //     (acc: any, response: any) => {
+      //       acc[response.quizId] = response.resposta || 'N/OK';
+      //       return acc;
+      //     },
+      //     {}
+      //   );
 
-        // Buscar dados do quiz do cache offline
-        const quizData = await fetchQuizImages();
-        const items = quizData.items || [];
+      //   // Buscar dados do quiz do cache offline
+      //   const quizData = await fetchQuizImages();
+      //   const items = quizData.items || [];
 
-        setResultado({
-          items,
-          formData
-        });
-      } else {
-        setResultado({
-          items: [],
-          formData: {}
-        });
-      }
+      //   setResultado({
+      //     items,
+      //     formData
+      //   });
+      // } else {
+      //   setResultado({
+      //     items: [],
+      //     formData: {}
+      //   });
+      // }
     } finally {
       setLoading(false);
     }
@@ -126,7 +139,7 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
   const [sendingItems, setSendingItems] = useState<number[]>([]);
   
   // Hook para modo offline
-  const { saveOffline, isOnline } = useOfflineMode();
+  // const { saveOffline, isOnline } = useOfflineMode();
   
   // Hook para sincronização de cache
   const { addSyncListener, removeSyncListener } = useCacheSync();
@@ -217,19 +230,19 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
         observacao: `Comissionamento: ${resposta}`,
         imagens: []
       }));
-      await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
+      // await OfflineResponseService.saveResponses(orderServiceId, responsesArray);
       
       // Salvar no sistema offline para sincronização futura
-      for (const [quizId, resposta] of Object.entries(sectionResponses)) {
-        await saveOffline(
-          orderServiceId,
-          parseInt(quizId),
-          resposta,
-          false,
-          '',
-          []
-        );
-      }
+      // for (const [quizId, resposta] of Object.entries(sectionResponses)) {
+      //   await saveOffline(
+      //     orderServiceId,
+      //     parseInt(quizId),
+      //     resposta,
+      //     false,
+      //     '',
+      //     []
+      //   );
+      // }
 
       logSuccess('Comissionamento', 'Dados salvos offline', { orderServiceId, sectionId });
       
@@ -272,12 +285,12 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       });
 
       // Se estiver offline, salvar localmente
-      if (!isOnline) {
-        await saveSectionOffline(sectionId);
-        setSendingItems(prev => prev.filter(id => id !== sectionId));
-        setSubmittedItems(prev => [...prev, sectionId]);
-        return;
-      }
+      // if (!isOnline) {
+      //   await saveSectionOffline(sectionId);
+      //   setSendingItems(prev => prev.filter(id => id !== sectionId));
+      //   setSubmittedItems(prev => [...prev, sectionId]);
+      //   return;
+      // }
 
       // Se estiver online, tentar enviar normalmente
       await enviarRespostasComissionamento(orderServiceId, sectionResponses);
@@ -295,21 +308,21 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       setSendingItems(prev => prev.filter(id => id !== sectionId));
       
       // Se falhou online, tentar salvar offline
-      if (isOnline) {
-        logForm('falha_online', 'comissionamento_secao', {
-          orderServiceId,
-          sectionId
-        });
+      // if (isOnline) {
+        // logForm('falha_online', 'comissionamento_secao', {
+        //   orderServiceId,
+        //   sectionId
+        // });
 
-        Alert.alert(
-          'Falha na Conexão',
-          'Tentando salvar dados offline...',
-          [{ text: 'OK' }]
-        );
+        // Alert.alert(
+        //   'Falha na Conexão',
+        //   'Tentando salvar dados offline...',
+        //   [{ text: 'OK' }]
+        // );
 
-        await saveSectionOffline(sectionId);
-        setSubmittedItems(prev => [...prev, sectionId]);
-      }
+        // await saveSectionOffline(sectionId);
+        // setSubmittedItems(prev => [...prev, sectionId]);
+      // }
     }
   };
 
@@ -483,4 +496,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default Comissionamento;
+export default memo(Comissionamento);

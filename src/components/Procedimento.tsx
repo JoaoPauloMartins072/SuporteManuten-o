@@ -1,25 +1,40 @@
-import React, { useEffect, useState } from 'react';
+// React e React Native
+import React, { useEffect, useState, memo } from 'react';
 import { View, Text, Button, TextInput, StyleSheet, Alert, TouchableOpacity } from 'react-native';
+
+// Assets e tema
 import { colors } from '../../assets/theme';
+
+// Componentes
 import ImageUploader from './ImageUploader';
+
+// Tipos e interfaces
 import { ProcedimentoProps, QuizImageItem, PerguntaImagem } from '../types/interfaces/ProcedimentoInterfaces';
 import { Response } from '../types/interfaces/ResponseInterface';
+import { ImageBase64Data } from '../services/imageBase64Service';
+
+// Serviços
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { submitQuizResponse } from '../services/quizResponseService';
 import { fetchProcedimentoQuestions, fetchQuizImageUrl } from '../services/quizService';
-// import { useOfflineMode } from '../hooks/useOfflineMode';
-// import OfflineResponseService from '../services/offlineResponseService';
-import { useCacheSync } from '../context/CacheSyncContext';
-import { logForm, logError, logSuccess } from '../utils/logging/logger';
 import SimpleCacheService from '../services/simpleCacheService';
+
+// Hooks
 import { useOfflineData } from '../hooks/useOfflineData';
 import { useImageBase64 } from '../hooks/useImageBase64';
-import { ImageBase64Data } from '../services/imageBase64Service';
+import { useCacheSync } from '../context/CacheSyncContext';
+
+// Utilitários
+import { logForm, logError, logSuccess } from '../utils/logging/logger';
+
+// Imports comentados (para uso futuro)
+// import { useOfflineMode } from '../hooks/useOfflineMode';
+// import OfflineResponseService from '../services/offlineResponseService';
 
 const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   const [resultado, setResultado] = useState<{ items: QuizImageItem[]; formData: Record<number, { comentario?: string; imagens?: string[]; createdAt?: string; updatedAt?: string }>; perguntaImagens: PerguntaImagem[] }>({ items: [], formData: {}, perguntaImagens: [] });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<any>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   // Hook para verificar dados offline
   const { isAvailable: hasOfflineData, data: offlineData, isLoading: offlineLoading } = useOfflineData(orderServiceId);
@@ -175,7 +190,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
       logError('Procedimento', 'Erro ao carregar dados', { orderServiceId, error: errorMessage });
-      setError(error);
+      setError(error instanceof Error ? error : new Error(String(error)));
       setResultado({ items: [], formData: {}, perguntaImagens: [] });
     } finally {
       setLoading(false);
@@ -792,4 +807,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default Procedimento;
+export default memo(Procedimento);

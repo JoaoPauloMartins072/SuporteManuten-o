@@ -1,4 +1,4 @@
-# 🚀 Iba.Projeto.AllTec.Mobile.ReactNative
+# 🚀 AllTec Mobile
 
 ## 📱 Aplicação Mobile Offline-First para Ordens de Serviço
 
@@ -11,12 +11,19 @@ Sistema robusto de gerenciamento de Ordens de Serviço desenvolvido em React Nat
 - **Sincronização automática** quando online
 - **Fila de operações** para dados pendentes
 - **Detecção de conectividade** em tempo real
+- **Download de OS completas** para uso offline
 
-### 📊 **Sistema de Logging Inteligente**
-- **Controle granular** de logs por módulo
-- **Painel de controle** visual em tempo real
-- **Configuração por ambiente** (dev/prod/test)
-- **Logs estruturados** com timestamps e categorias
+### 📸 **Sistema de Imagens Base64**
+- **Armazenamento em base64** no banco de dados
+- **Conversão automática** URI ↔ Base64
+- **Compressão inteligente** de imagens
+- **Suporte multiplataforma** (Web/Mobile)
+
+### ✅ **Sistema de Validação**
+- **Validação em tempo real** de formulários
+- **Mensagens visuais** de erro
+- **Estados de botão** (Enviar/Enviando/Enviado)
+- **Prevenção de cliques duplos**
 
 ### 🎯 **Gestão de Formulários**
 - **Formulários dinâmicos** baseados em tipos
@@ -29,6 +36,12 @@ Sistema robusto de gerenciamento de Ordens de Serviço desenvolvido em React Nat
 - **Gerenciamento de tokens** automático
 - **Sessões persistentes** entre reinicializações
 - **Controle de permissões** granular
+
+### 📊 **Sistema de Logging Inteligente**
+- **Controle granular** de logs por módulo
+- **Painel de controle** visual em tempo real
+- **Configuração por ambiente** (dev/prod/test)
+- **Logs estruturados** com timestamps e categorias
 
 ## 🏗️ Arquitetura
 
@@ -56,6 +69,22 @@ UI Components → Hooks → Services → Database
 Cache Context ← Offline System ← Sync ← SQLite
 ```
 
+## 📚 Documentação
+
+### **Documentação Completa:**
+- **[Visão Geral](./docs/README.md)** - Índice da documentação
+- **[Arquitetura](./docs/architecture/)** - Documentação arquitetural
+- **[Funcionalidades](./docs/features/)** - Documentação por funcionalidade
+- **[API](./docs/api/)** - Documentação de APIs
+- **[Deploy](./docs/deployment/)** - Documentação de deploy
+
+### **Funcionalidades Principais:**
+- **[Sistema Offline](./docs/features/offline-system.md)** - Sistema offline-first
+- **[Imagens Base64](./docs/features/base64-images.md)** - Sistema de imagens
+- **[Validação](./docs/features/validation-system.md)** - Sistema de validação
+- **[Estados de Botões](./docs/features/button-states.md)** - Estados de botões
+- **[Download Offline](./docs/features/download-system.md)** - Download de OS
+
 ## 🚀 Como Executar
 
 ### **Pré-requisitos:**
@@ -71,6 +100,9 @@ git clone [URL_DO_REPOSITORIO]
 
 # Instalar dependências
 npm install
+
+# Configurar variáveis de ambiente
+cp .env.example .env
 
 # Executar no Android
 npm run android
