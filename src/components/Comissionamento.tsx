@@ -331,6 +331,23 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     return !submittedItems.includes(sectionId) && !sendingItems.includes(sectionId);
   };
 
+  // Função para verificar se todas as respostas de uma seção estão preenchidas
+  const isSectionComplete = (sectionId: number): boolean => {
+    if (!resultado) return false;
+    
+    // Para Comissionamento, verificar se todos os selects estão preenchidos
+    const sectionItems = resultado.items.filter((item) => item.idPai === sectionId);
+    
+    // Se não há itens na seção, não está completa
+    if (sectionItems.length === 0) return false;
+    
+    // Verificar se todos os itens têm select preenchido
+    return sectionItems.every(item => {
+      const formValue = formData[item.id];
+      return formValue && formValue.trim() !== '';
+    });
+  };
+
   if (loading) return <Text>Carregando...</Text>;
 
   if (!resultado || !resultado.items || resultado.items.length === 0) return <Text>Nenhuma pergunta encontrada.</Text>;
@@ -390,20 +407,22 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           <TouchableOpacity
             style={[
               styles.submitButton,
-              !canSubmitSection(6) && styles.submitButtonDisabled
+              (!canSubmitSection(6) || isSectionComplete(6)) && styles.submitButtonDisabled
             ]}
             onPress={() => handleSectionSubmit(6)}
-            disabled={!canSubmitSection(6)}
+            disabled={!canSubmitSection(6) || isSectionComplete(6)}
           >
             <Text style={[
               styles.submitButtonText,
-              !canSubmitSection(6) && styles.submitButtonTextDisabled
+              (!canSubmitSection(6) || isSectionComplete(6)) && styles.submitButtonTextDisabled
             ]}>
               {sendingItems.includes(6) 
                 ? 'Enviando...' 
-                : submittedItems.includes(6) 
+                : isSectionComplete(6)
                   ? 'Enviado' 
-                  : 'Enviar Respostas'
+                  : submittedItems.includes(6) 
+                    ? 'Enviado' 
+                    : 'Enviar Respostas'
               }
             </Text>
           </TouchableOpacity>

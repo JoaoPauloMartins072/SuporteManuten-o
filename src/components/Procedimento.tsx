@@ -628,6 +628,25 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     });
   };
 
+  // Função para verificar se todas as respostas de uma seção estão preenchidas
+  const isSectionComplete = (parentId: number): boolean => {
+    if (!resultado) return false;
+    
+    const sectionItems = resultado.items.filter((item) => item.idPai === parentId);
+    
+    // Se não há itens na seção, não está completa
+    if (sectionItems.length === 0) return false;
+    
+    // Verificar se todos os itens têm select preenchido E (comentário OU imagem)
+    return sectionItems.every(item => {
+      const formItem = formData[item.id];
+      const hasComment = formItem?.comentario && formItem.comentario.trim() !== '';
+      const hasImages = formItem?.imagens && formItem.imagens.length > 0;
+      
+      return hasComment || hasImages;
+    });
+  };
+
   // Função para verificar se uma seção pode ser enviada
   const canSubmitSection = (parentId: number): boolean => {
     return isSectionValid(parentId) && 
@@ -716,20 +735,22 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             <TouchableOpacity
               style={[
                 styles.submitButton,
-                !canSubmitSection(parent.id) && styles.submitButtonDisabled
+                (!canSubmitSection(parent.id) || isSectionComplete(parent.id)) && styles.submitButtonDisabled
               ]}
               onPress={() => handleSectionSubmit(parent.id)}
-              disabled={!canSubmitSection(parent.id)}
+              disabled={!canSubmitSection(parent.id) || isSectionComplete(parent.id)}
             >
               <Text style={[
                 styles.submitButtonText,
-                !canSubmitSection(parent.id) && styles.submitButtonTextDisabled
+                (!canSubmitSection(parent.id) || isSectionComplete(parent.id)) && styles.submitButtonTextDisabled
               ]}>
                 {sendingSections.includes(parent.id) 
                   ? 'Enviando...' 
-                  : submittedSections.includes(parent.id) 
+                  : isSectionComplete(parent.id)
                     ? 'Enviado' 
-                    : 'Enviar Respostas'
+                    : submittedSections.includes(parent.id) 
+                      ? 'Enviado' 
+                      : 'Enviar Respostas'
                 }
               </Text>
             </TouchableOpacity>

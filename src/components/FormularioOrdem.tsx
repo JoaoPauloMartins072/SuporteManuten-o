@@ -608,6 +608,48 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
            !sendingItems.includes(itemId);
   };
 
+  // Função para verificar se todas as respostas de uma seção estão preenchidas
+  const isSectionComplete = (parentId: number): boolean => {
+    if (!resultado) return false;
+    
+    const sectionItems = resultado.items.filter((item) => item.idPai === parentId);
+    
+    // Se não há itens na seção, não está completa
+    if (sectionItems.length === 0) return false;
+    
+    // Verificar se todos os itens têm select preenchido E (comentário OU imagem)
+    return sectionItems.every(item => {
+      const formItem = formData[item.id];
+      const hasSelect = formItem?.selected && formItem.selected.trim() !== '';
+      const hasComment = formItem?.text && formItem.text.trim() !== '';
+      const hasImages = formImagesBase64[item.id] && formImagesBase64[item.id].length > 0;
+      
+      return hasSelect && (hasComment || hasImages);
+    });
+  };
+
+  // Função para obter imagens de um item específico (similar ao Procedimento)
+  const getItemImages = (itemId: number): string[] => {
+    // Primeiro, tentar pegar imagens do formData (imagens novas)
+    const formItem = formData[itemId];
+    const formImages = formItem?.imagens || [];
+    
+    // Depois, pegar imagens salvas do banco (perguntaImagens)
+    const savedImages = perguntaImagens
+      .filter(img => img.idPergunta === itemId)
+      .map(img => img.imagemUri)
+      .filter(uri => uri !== ''); // Filtrar URIs vazias
+    
+    // Se há imagens novas no formulário, usar apenas elas (prioridade)
+    // Se não há imagens novas, usar as salvas do banco
+    if (formImages.length > 0) {
+      const mappedImages = formImages.map(img => typeof img === 'string' ? img : img.url || '');
+      return mappedImages.filter((img): img is string => img !== '');
+    }
+    
+    return savedImages.filter((img): img is string => img !== '');
+  };
+
   if (loading) return <Text>Carregando dados...</Text>;
   if (!resultado || !resultado.items) return <Text>Erro ao carregar perguntas.</Text>;
 
@@ -644,7 +686,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                       <Text style={styles.subItemTexto}>{subItem.pergunta}</Text>
 
                       {/* Select (Drop-down) */}
-                      <Text style={styles.label}>Selecione uma opção:</Text>
+                      <Text style={styles.label}>Verificação:</Text>
                       <Select
                         value={formData[subItem.id]?.selected || null}
                         onChange={(value) => handleSelectChange(subItem.id, String(value))}
@@ -668,7 +710,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                       
                       {/* Image Uploader */}
                       <ImageUploader 
-                        imagensUris={perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItem.id).map((pergunta) => pergunta.imagemUri || '')}
+                        imagensUris={getItemImages(subItem.id)}
                         onUpload={(imageUri: string) => handleImageUpload(subItem.id, imageUri)} 
                         onDelete={(imageUri: string) => handleImageDelete(subItem.id, imageUri)}/>
 
@@ -685,20 +727,22 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                       <TouchableOpacity
                         style={[
                           styles.submitButton,
-                          !canSubmitItem(subItem.id) && styles.submitButtonDisabled
+                          (!canSubmitItem(subItem.id) || (subItem.idPai ? isSectionComplete(subItem.idPai) : false)) && styles.submitButtonDisabled
                         ]}
                         onPress={() => handleSubmit(subItem.id)}
-                        disabled={!canSubmitItem(subItem.id)}
+                        disabled={!canSubmitItem(subItem.id) || (subItem.idPai ? isSectionComplete(subItem.idPai) : false)}
                       >
                         <Text style={[
                           styles.submitButtonText,
-                          !canSubmitItem(subItem.id) && styles.submitButtonTextDisabled
+                          (!canSubmitItem(subItem.id) || (subItem.idPai ? isSectionComplete(subItem.idPai) : false)) && styles.submitButtonTextDisabled
                         ]}>
                           {sendingItems.includes(subItem.id) 
                             ? 'Enviando...' 
-                            : submittedItems.includes(subItem.id) 
+                            : (subItem.idPai ? isSectionComplete(subItem.idPai) : false)
                               ? 'Enviado' 
-                              : 'Enviar'
+                              : submittedItems.includes(subItem.id) 
+                                ? 'Enviado' 
+                                : 'Enviar'
                           }
                         </Text>
                       </TouchableOpacity>
