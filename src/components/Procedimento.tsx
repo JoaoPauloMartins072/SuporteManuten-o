@@ -17,7 +17,9 @@ import { ImageBase64Data } from '../services/imageBase64Service';
 import { enviarRespostasQuiz, fetchQuizResponsesProcedimento } from '../services/responseService';
 import { submitQuizResponse } from '../services/quizResponseService';
 import { fetchProcedimentoQuestions, fetchQuizImageUrl } from '../services/quizService';
+import { fetchProcedureImages, fetchProcedureImageByUrl } from '../services/procedureImageService';
 import SimpleCacheService from '../services/simpleCacheService';
+import api from '../services/api';
 
 // Hooks
 import { useOfflineData } from '../hooks/useOfflineData';
@@ -107,17 +109,17 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       
       const cacheKey = `procedimento_${orderServiceId}`;
       
-      // Verificar se precisa sincronizar (cache válido por 5 minutos)
-      if (!SimpleCacheService.needsSync(cacheKey, 5 * 60 * 1000)) {
-        const cachedData = SimpleCacheService.get(cacheKey);
-        if (cachedData) {
-          console.log('📱 [Procedimento] Usando dados do cache');
-          setResultado(cachedData);
-          setError(null);
-          setLoading(false);
-          return;
-        }
-      }
+      // Verificar se precisa sincronizar (cache válido por 5 minutos) - DESABILITADO TEMPORARIAMENTE
+      // if (!SimpleCacheService.needsSync(cacheKey, 5 * 60 * 1000)) {
+      //   const cachedData = SimpleCacheService.get(cacheKey);
+      //   if (cachedData) {
+      //     console.log('📱 [Procedimento] Usando dados do cache');
+      //     setResultado(cachedData);
+      //     setError(null);
+      //     setLoading(false);
+      //     return;
+      //   }
+      // }
       
       // Carrega os dados das perguntas ESPECÍFICAS de Procedimentos
       const data = await fetchProcedimentoQuestions();
@@ -153,21 +155,52 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         {}
       );
 
-      // Pré-carregar URLs das imagens
-      const perguntaImagens = await Promise.all(
-        responses.flatMap((response: Response) =>
-          response.imagens?.map(async (image) => {
-            try {
-              const imagemUri = await fetchQuizImageUrl(String(image.id));
-              return { idPergunta: response.quizReportId, imagemUri };
-            } catch (error) {
-              const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
-              logError('Procedimento', `Erro ao carregar imagem ${image.id}`, { error: errorMessage });
-              return { idPergunta: response.quizReportId, imagemUri: '' };
+      // Buscar imagens dinamicamente do banco
+      let perguntaImagens: PerguntaImagem[] = [];
+      try {
+        // Primeiro, tentar buscar as respostas para obter os IDs das imagens
+        const responses = await fetchQuizResponsesProcedimento(orderServiceId);
+        console.log('🔍 [Procedimento] Respostas carregadas para buscar imagens:', responses.length);
+        
+        // Extrair IDs únicos das respostas que podem ter imagens
+        const responseIds = [...new Set(responses.map((r: any) => r.quizReportResponseId).filter((id: any) => id !== undefined))];
+        console.log('🔍 [Procedimento] IDs de respostas únicos:', responseIds);
+        console.log('🔍 [Procedimento] Resposta de exemplo:', responses[0]);
+        
+        // Para cada ID de resposta, tentar buscar imagens
+        const imagePromises = responseIds.map(async (responseId) => {
+          try {
+            // Tentar buscar imagens para este responseId
+            const imageResponse = await api.get(`/quizReportResponseImagens?quizReportResponseId=${responseId}`);
+            if (imageResponse.data && imageResponse.data.length > 0) {
+              console.log(`🖼️ [Procedimento] Encontradas ${imageResponse.data.length} imagens para responseId ${responseId}`);
+              return imageResponse.data.map((img: any) => ({
+                idPergunta: responseId,
+                imagemUri: img.imagemUrl
+              }));
             }
-          }) || []
-        )
-      );
+            return [];
+          } catch (error) {
+            console.log(`⚠️ [Procedimento] Nenhuma imagem encontrada para responseId ${responseId}`);
+            return [];
+          }
+        });
+        
+        const imageResults = await Promise.all(imagePromises);
+        perguntaImagens = imageResults.flat();
+        
+        // Se não encontrou imagens dinamicamente, não usar fallback
+        if (perguntaImagens.length === 0) {
+          console.log('🔄 [Procedimento] Nenhuma imagem encontrada dinamicamente, continuando sem imagens...');
+          perguntaImagens = [];
+        }
+        
+        console.log('✅ [Procedimento] Imagens carregadas do banco:', perguntaImagens.length);
+        console.log('🔍 [Procedimento] IDs das perguntas com imagens:', perguntaImagens.map(img => img.idPergunta));
+      } catch (error) {
+        console.log('⚠️ [Procedimento] Erro ao carregar imagens do banco, continuando sem elas:', error);
+        perguntaImagens = [];
+      }
 
       const resultData = {
         items,
@@ -548,9 +581,32 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
   // Função para obter imagens de um item específico
   const getItemImages = (itemId: number): string[] => {
+    // Primeiro, tentar pegar imagens do formData (imagens novas)
     const formItem = formData[itemId];
-    const images = formItem?.imagens || [];
-    return images;
+    const formImages = formItem?.imagens || [];
+    
+    // Depois, pegar imagens salvas do banco (perguntaImagens)
+    const savedImages = perguntaImagens
+      .filter(img => img.idPergunta === itemId)
+      .map(img => img.imagemUri)
+      .filter(uri => uri !== ''); // Filtrar URIs vazias
+    
+    // Se há imagens novas no formulário, usar apenas elas (prioridade)
+    // Se não há imagens novas, usar as salvas do banco
+    const allImages = formImages.length > 0 ? formImages : savedImages;
+    
+    console.log('🔍 [Procedimento] getItemImages:', {
+      itemId,
+      formImages: formImages.length,
+      savedImages: savedImages.length,
+      allImages: allImages.length,
+      formImageUris: formImages,
+      savedImageUris: savedImages,
+      perguntaImagens: perguntaImagens.map(img => ({ idPergunta: img.idPergunta, hasUri: !!img.imagemUri })),
+      logic: formImages.length > 0 ? 'USING_FORM_IMAGES' : 'USING_SAVED_IMAGES'
+    });
+    
+    return allImages;
   };
 
   // Função para verificar se uma seção tem respostas válidas
