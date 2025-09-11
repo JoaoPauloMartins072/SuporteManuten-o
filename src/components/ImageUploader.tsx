@@ -22,14 +22,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [imageToDelete, setImageToDelete] = useState<string | null>(null);
 
-  // NOVO: Log para debug das props
-  useEffect(() => {
-    // console.log("=== DEBUG IMAGEUPLOADER PROPS ==="); // Log removido
-    // console.log("imagensUris recebidas:", imagensUris); // Log removido
-    // console.log("onUpload:", typeof onUpload); // Log removido
-    // console.log("onDelete:", typeof onDelete); // Log removido
-    // console.log("=== FIM DEBUG IMAGEUPLOADER PROPS ==="); // Log removido
-  }, [imagensUris, onUpload, onDelete]);
+  // Log removido para limpeza do código
 
   // REMOVIDO: useEffect que sincronizava imageUris com imagensUris
 
@@ -86,7 +79,13 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
     return (
       <View style={styles.imageContainer}>
         <TouchableOpacity onPress={() => openExpandedImage(item)}>
-          <Image source={{ uri: item }} style={styles.image} />
+          <Image 
+            source={{ uri: item }} 
+            style={styles.image}
+            onError={(error) => {
+              console.error("Erro ao carregar imagem:", error.nativeEvent.error);
+            }}
+          />
         </TouchableOpacity>
         <TouchableOpacity onPress={() => deletePhoto(item)} style={styles.deleteButton}>
           <Text style={styles.deleteText}>X</Text>

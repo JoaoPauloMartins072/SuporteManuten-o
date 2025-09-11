@@ -4,6 +4,7 @@ import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { fetchOrderDetails } from './orderService';
 import { fetchQuizData, fetchProcedimentoQuestions, fetchComissionamentoQuestions, fetchSavedResponses } from './quizService';
 import { fetchComissionamentoResponses } from './responseService';
+import { fetchProcedureImages } from './procedureImageService';
 import { logProcess, logError, logSuccess, logWarning } from '../utils/logging/logger';
 
 // Chaves para armazenamento offline
@@ -33,6 +34,7 @@ export interface CompleteOSData {
   comissionamentoQuestions: any;
   savedResponses: any;
   comissionamentoResponses: any;
+  procedureImages: any;
   downloadedAt: string;
   version: string;
 }
@@ -122,6 +124,20 @@ export class OfflineDownloadService {
       } catch (error) {
         logWarning('OfflineDownloadService', 'Nenhuma resposta de comissionamento encontrada (normal para OS nova)', { ordemServicoId: ordem.ordemServicoId });
         downloadedData.comissionamentoResponses = {};
+      }
+
+      // 7. Baixar imagens de procedimentos (se existirem)
+      try {
+        logProcess('OfflineDownloadService', 'Baixando imagens de procedimentos', { ordemServicoId: ordem.ordemServicoId });
+        downloadedData.procedureImages = await fetchProcedureImages(ordem.ordemServicoId);
+        totalDataSize += JSON.stringify(downloadedData.procedureImages).length;
+        logSuccess('OfflineDownloadService', 'Imagens de procedimentos baixadas', { 
+          ordemServicoId: ordem.ordemServicoId,
+          imagesCount: downloadedData.procedureImages.length
+        });
+      } catch (error) {
+        logWarning('OfflineDownloadService', 'Nenhuma imagem de procedimento encontrada (normal para OS nova)', { ordemServicoId: ordem.ordemServicoId });
+        downloadedData.procedureImages = [];
       }
 
       // Salvar dados completos

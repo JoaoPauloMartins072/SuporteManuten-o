@@ -21,15 +21,29 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
 
       // CORREÇÃO: Só processar arquivos se existirem
       if (resposta.arquivos && resposta.arquivos.length > 0) {
-        resposta.arquivos.forEach((uri: string, index: number) => {
-          const newImageUri = "file://" + uri.split("file:/").join("");
-          formData.append('Arquivos', {
-            uri: newImageUri,
-            type: mime.getType(newImageUri) || 'application/octet-stream',
-            name: newImageUri.split("/").pop(),
-          } as any);
-          console.log("Adicionando arquivo ao FormData:", uri);
-        });
+        for (const uri of resposta.arquivos) {
+          try {
+            // Verificar se é uma URI de base64 (data:image/...)
+            if (uri.startsWith('data:image/')) {
+              // Converter base64 para blob
+              const response = await fetch(uri);
+              const blob = await response.blob();
+              formData.append('Arquivos', blob, `image_${Date.now()}.jpg`);
+              console.log("Adicionando arquivo base64 ao FormData:", uri.substring(0, 50) + '...');
+            } else {
+              // URI de arquivo normal
+              const newImageUri = "file://" + uri.split("file:/").join("");
+              formData.append('Arquivos', {
+                uri: newImageUri,
+                type: mime.getType(newImageUri) || 'application/octet-stream',
+                name: newImageUri.split("/").pop(),
+              } as any);
+              console.log("Adicionando arquivo ao FormData:", uri);
+            }
+          } catch (error) {
+            console.error("Erro ao processar arquivo:", error);
+          }
+        }
       }
 
       const response = await api.post('/quizReportResponses/create', formData, {

@@ -285,11 +285,15 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         const formItem = formData[item.id];
         const base64Images = procedimentoImagesBase64[item.id] || [];
         
+        // Converter base64 para URIs para compatibilidade com FormularioOrdem
+        const arquivosUri = base64Images.map(img => convertToUri(img.base64));
+        
         console.log('📋 [Procedimento] Preparando dados para envio:', {
           quizId: item.id,
           parentId,
           observacao: formItem?.comentario || '',
           base64ImagesCount: base64Images.length,
+          arquivosUriCount: arquivosUri.length,
           base64Images: base64Images.map(img => ({
             id: img.id,
             fileName: img.fileName,
@@ -302,7 +306,8 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
           quizReportId: item.id,
           observacao: formItem?.comentario || '',
           imagens: formItem?.imagens || [],
-          imagensBase64: base64Images
+          imagensBase64: base64Images,
+          arquivosUri: arquivosUri // NOVO: Adicionar URIs para compatibilidade
         };
       });
   };
@@ -389,19 +394,15 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         return;
       }
 
-      // Se estiver online, tentar enviar normalmente
-      // Enviar cada resposta individualmente com base64
-      for (const resposta of respostas) {
-        await submitQuizResponse(
-          orderServiceId,
-          resposta.quizReportId,
-          resposta.observacao || '',
-          false, // reprovacao
-          'OK', // responseValue
-          [], // arquivosUri (vazio, usando base64)
-          resposta.imagensBase64 || [] // imagensBase64
-        );
-      }
+        // Se estiver online, tentar enviar normalmente
+        // Usar enviarRespostasQuiz para procedimentos (endpoint correto)
+        const respostasParaEnviar = respostas.map(resposta => ({
+          quizReportId: resposta.quizReportId,
+          observacao: resposta.observacao || '',
+          arquivos: resposta.arquivosUri || [] // Usar URIs para o endpoint correto
+        }));
+        
+        await enviarRespostasQuiz(orderServiceId, respostasParaEnviar);
 
       // Marcar como enviado
       setSendingSections(prev => prev.filter(id => id !== parentId));
