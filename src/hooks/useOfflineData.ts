@@ -21,7 +21,7 @@ export const useOfflineData = (orderServiceId: number) => {
     try {
       setStatus(prev => ({ ...prev, isLoading: true, error: null }));
       
-      logProcess('useOfflineData', 'Verificando dados offline', { orderServiceId });
+      // Verificando dados offline - silenciar log
       
       // Verificar se a OS foi baixada
       const isDownloaded = await OfflineDownloadService.isOSDownloaded(orderServiceId);
@@ -33,7 +33,7 @@ export const useOfflineData = (orderServiceId: number) => {
           data: null,
           error: null
         });
-        logProcess('useOfflineData', 'OS não foi baixada', { orderServiceId });
+        // OS não foi baixada - silenciar log
         return;
       }
 

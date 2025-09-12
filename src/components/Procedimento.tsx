@@ -125,17 +125,13 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       const data = await fetchProcedimentoQuestions();
       const items = data.items || [];
 
-      console.log('📋 [Procedimento] Perguntas carregadas:', items.map(item => ({
-        id: item.id,
-        idPai: item.idPai,
-        pergunta: item.pergunta?.substring(0, 50) + '...'
-      })));
+      // Perguntas carregadas
 
       // Buscar respostas previamente enviadas
       let responses: Response[] = [];
       try {
         responses = await fetchQuizResponsesProcedimento(orderServiceId);
-        console.log('📋 [Procedimento] Respostas carregadas:', responses.length);
+        // Respostas carregadas
       } catch (responseError) {
         console.log('⚠️ [Procedimento] Erro ao carregar respostas, continuando sem elas:', responseError);
         responses = [];
@@ -160,12 +156,11 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       try {
         // Primeiro, tentar buscar as respostas para obter os IDs das imagens
         const responses = await fetchQuizResponsesProcedimento(orderServiceId);
-        console.log('🔍 [Procedimento] Respostas carregadas para buscar imagens:', responses.length);
+        // Respostas carregadas para buscar imagens
         
         // Extrair IDs únicos das respostas que podem ter imagens
         const responseIds = [...new Set(responses.map((r: any) => r.quizReportResponseId).filter((id: any) => id !== undefined))];
-        console.log('🔍 [Procedimento] IDs de respostas únicos:', responseIds);
-        console.log('🔍 [Procedimento] Resposta de exemplo:', responses[0]);
+        // IDs de respostas únicos
         
         // Para cada ID de resposta, tentar buscar imagens
         const imagePromises = responseIds.map(async (responseId) => {
@@ -173,7 +168,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             // Tentar buscar imagens para este responseId
             const imageResponse = await api.get(`/quizReportResponseImagens?quizReportResponseId=${responseId}`);
             if (imageResponse.data && imageResponse.data.length > 0) {
-              console.log(`🖼️ [Procedimento] Encontradas ${imageResponse.data.length} imagens para responseId ${responseId}`);
+              // Imagens encontradas para responseId
               return imageResponse.data.map((img: any) => ({
                 idPergunta: responseId,
                 imagemUri: img.imagemUrl
@@ -191,12 +186,11 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
         
         // Se não encontrou imagens dinamicamente, não usar fallback
         if (perguntaImagens.length === 0) {
-          console.log('🔄 [Procedimento] Nenhuma imagem encontrada dinamicamente, continuando sem imagens...');
+          // Nenhuma imagem encontrada dinamicamente
           perguntaImagens = [];
         }
         
-        console.log('✅ [Procedimento] Imagens carregadas do banco:', perguntaImagens.length);
-        console.log('🔍 [Procedimento] IDs das perguntas com imagens:', perguntaImagens.map(img => img.idPergunta));
+        // Imagens carregadas do banco
       } catch (error) {
         console.log('⚠️ [Procedimento] Erro ao carregar imagens do banco, continuando sem elas:', error);
         perguntaImagens = [];
@@ -244,11 +238,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
   // Sincronizar dados quando carregados
   useEffect(() => {
     if (resultado && resultado.items.length > 0) {
-      console.log('🔄 [Procedimento] Sincronizando dados carregados:', {
-        itemsCount: resultado.items.length,
-        formDataKeys: Object.keys(resultado.formData).length,
-        perguntaImagensCount: resultado.perguntaImagens.length
-      });
+      // Sincronizando dados carregados
 
       // Sincronizar formData com perguntaImagens
       const newFormData = { ...resultado.formData };
@@ -267,10 +257,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       setFormData(newFormData);
       setPerguntaImagens(newPerguntaImagens);
       
-      console.log('✅ [Procedimento] Dados sincronizados:', {
-        formDataKeys: Object.keys(newFormData).length,
-        perguntaImagensCount: newPerguntaImagens.length
-      });
+      // Dados sincronizados
     }
   }, [resultado]);
 
@@ -595,16 +582,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     // Se não há imagens novas, usar as salvas do banco
     const allImages = formImages.length > 0 ? formImages : savedImages;
     
-    console.log('🔍 [Procedimento] getItemImages:', {
-      itemId,
-      formImages: formImages.length,
-      savedImages: savedImages.length,
-      allImages: allImages.length,
-      formImageUris: formImages,
-      savedImageUris: savedImages,
-      perguntaImagens: perguntaImagens.map(img => ({ idPergunta: img.idPergunta, hasUri: !!img.imagemUri })),
-      logic: formImages.length > 0 ? 'USING_FORM_IMAGES' : 'USING_SAVED_IMAGES'
-    });
+    // getItemImages - silenciar log verboso
     
     return allImages;
   };

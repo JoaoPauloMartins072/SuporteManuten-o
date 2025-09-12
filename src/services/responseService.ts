@@ -102,7 +102,7 @@ export const fetchQuizResponsesProcedimento = async (orderServiceId: number) => 
           }
       });
 
-      console.log('Respostas do procedimento carregadas:', response.data);
+      // Respostas do procedimento carregadas
       return response.data;
   } catch (error) {
       // Se for erro 404 (não encontrado), retornar array vazio em vez de falhar

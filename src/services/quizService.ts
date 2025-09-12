@@ -9,10 +9,7 @@ import OfflineResponseService from './offlineResponseService';
 import api from './api';
 
 export const fetchQuizData = async (orderServiceId?: number): Promise<QuizApiResponse> => {
-  console.log('🚀 [fetchQuizData] Iniciando busca das perguntas do quiz...', { orderServiceId });
-  
   try {
-    console.log('📡 [fetchQuizData] Tentando buscar online...');
     
     // Priorizar endpoints específicos para Formulario de Ordem
     const endpoints = [
@@ -34,22 +31,16 @@ export const fetchQuizData = async (orderServiceId?: number): Promise<QuizApiRes
     
     for (const endpoint of endpoints) {
       try {
-        console.log('🔍 [DEBUG] Tentando endpoint:', endpoint);
         response = await api.get<QuizApiResponse>(endpoint);
         quizData = response.data;
         
         // Verificar se retornou dados válidos
-        if (quizData.items && quizData.items.length > 0) {
+        if (quizData && quizData.items && quizData.items.length > 0) {
           success = true;
-          console.log('✅ [fetchQuizData] Sucesso com endpoint:', endpoint);
           break;
-        } else {
-          console.log('⚠️ [fetchQuizData] Endpoint retornou dados vazios:', endpoint);
         }
       } catch (testError) {
-        console.log('❌ [fetchQuizData] Falhou endpoint:', endpoint, {
-          error: testError instanceof Error ? testError.message : 'Unknown error'
-        });
+        // Silenciar erros de endpoints individuais
       }
     }
     
@@ -57,34 +48,13 @@ export const fetchQuizData = async (orderServiceId?: number): Promise<QuizApiRes
       throw new Error('Todos os endpoints de quiz falharam');
     }
     
-    console.log('✅ [fetchQuizData] Dados recebidos online:', {
-      itemsCount: quizData.items?.length || 0,
-      hasItems: !!quizData.items,
-      timestamp: new Date().toISOString(),
-      responseStatus: response.status,
-      responseData: quizData
-    });
-    
-    // Log das perguntas para debug
-    if (quizData.items && quizData.items.length > 0) {
-      console.log('📋 [fetchQuizData] Perguntas carregadas:', quizData.items.map(item => ({
-        id: item.id,
-        pergunta: item.pergunta?.substring(0, 50) + '...',
-        idPai: item.idPai,
-        tipo: item.tipo
-      })));
-    }
-    
     // Verificar se há dados válidos
-    if (!quizData.items || quizData.items.length === 0) {
-      console.log('⚠️ [fetchQuizData] API retornou dados vazios, usando dados mock...');
+    if (!quizData || !quizData.items || quizData.items.length === 0) {
       throw new Error('API retornou dados vazios');
     }
     
     // Salva no cache offline para uso futuro
-    console.log('💾 [fetchQuizData] Salvando no cache offline...');
     // await OfflineQuizService.saveQuizData(quizData); // Removido - serviço não existe
-    console.log('✅ [fetchQuizData] Dados salvos no cache offline com sucesso!');
     
     return quizData;
   } catch (error) {
@@ -184,20 +154,9 @@ export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
 // NOVA FUNÇÃO ESPECÍFICA PARA PROCEDIMENTOS
 export const fetchProcedimentoQuestions = async (): Promise<QuizImagesResponse> => {
   try {
-    console.log('🚀 [fetchProcedimentoQuestions] Buscando perguntas específicas de Procedimentos...');
-    
     // Requisição GET para a rota especificada
     const response = await api.get<QuizImagesResponse>(`/quizReports/all?PageNumber=1&PageSize=40`);
     const allQuizData = response.data;
-    
-    console.log('🔍 [fetchProcedimentoQuestions] Dados brutos recebidos:', {
-      totalItems: allQuizData.items?.length || 0,
-      sampleItems: allQuizData.items?.slice(0, 5).map(item => ({
-        id: item.id,
-        idPai: item.idPai,
-        pergunta: item.pergunta?.substring(0, 50) + '...'
-      }))
-    });
     
     // FILTRO: Excluir Comissionamento (IdPai: 1, 6 e Id: 1, 6)
     const procedimentoItems = allQuizData.items?.filter(item => {
@@ -207,13 +166,7 @@ export const fetchProcedimentoQuestions = async (): Promise<QuizImagesResponse> 
         item.id === 1 || 
         item.id === 6;
       
-      if (isComissionamento) {
-        console.log('🚫 [fetchProcedimentoQuestions] EXCLUINDO item Comissionamento:', {
-          id: item.id,
-          idPai: item.idPai,
-          pergunta: item.pergunta?.substring(0, 50) + '...'
-        });
-      }
+      // Excluir itens de Comissionamento
       
       return !isComissionamento; // Retorna apenas o que NÃO é Comissionamento
     }) || [];
@@ -226,21 +179,9 @@ export const fetchProcedimentoQuestions = async (): Promise<QuizImagesResponse> 
     // Salva no cache offline para uso futuro
     // await OfflineQuizService.saveQuizImages(procedimentoData); // Removido - serviço não existe
     
-    console.log('✅ [fetchProcedimentoQuestions] Perguntas de Procedimentos filtradas:', {
-      totalItems: allQuizData.items?.length || 0,
-      procedimentoItems: procedimentoItems.length,
-      excludedItems: (allQuizData.items?.length || 0) - procedimentoItems.length,
-      timestamp: new Date().toISOString()
-    });
+    // Perguntas de Procedimentos filtradas
     
-    // Log dos itens que foram incluídos
-    console.log('📋 [fetchProcedimentoQuestions] Itens incluídos (Procedimentos):', 
-      procedimentoItems.map(item => ({
-        id: item.id,
-        idPai: item.idPai,
-        pergunta: item.pergunta?.substring(0, 50) + '...'
-      }))
-    );
+    // Itens incluídos (Procedimentos)
     
     return procedimentoData;
   } catch (error) {
@@ -350,25 +291,13 @@ export const fetchSavedResponses = async (orderServiceId: number): Promise<any> 
     const response = await api.get(`/quizResponse/searchOrderService?orderServiceId=${orderServiceId}`);
     const responses = response.data;
     
-    console.log('✅ [fetchSavedResponses] Respostas recebidas online:', {
-      orderServiceId,
-      responsesCount: responses?.length || 0,
-      timestamp: new Date().toISOString()
-    });
-
     // ✅ SALVAR NO CACHE OFFLINE automaticamente
-    console.log('💾 [fetchSavedResponses] Salvando respostas no cache offline...');
     await OfflineResponseService.saveResponses(orderServiceId, responses);
-    console.log('✅ [fetchSavedResponses] Respostas salvas no cache offline com sucesso!');
 
     return responses;
   } catch (error) {
     // Se for erro 404 (não encontrado), retornar array vazio em vez de tentar cache offline
     if (error instanceof Error && error.message.includes('404')) {
-      console.log('⚠️ [fetchSavedResponses] Nenhuma resposta encontrada para esta ordem de serviço:', {
-        orderServiceId,
-        message: 'Nenhuma resposta de quiz encontrada para a Ordem de Serviço'
-      });
       return [];
     }
     

@@ -205,23 +205,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         savedResponses = [];
       }
 
-      // Console.log personalizado - Array de objetos das perguntas (Form1)
-      console.log('📋 [FORM1 FORMULÁRIO] Perguntas do banco:', (quizData.items || []).map(item => ({
-        id: item.id,
-        pergunta: item.pergunta,
-        idPai: item.idPai
-      })));
-
-      // Console.log personalizado - Array de objetos das respostas (Form1)
-      console.log('📋 [FORM1 FORMULÁRIO] Respostas do banco:', (savedResponses || []).map((response: any) => ({
-        id: response.id,
-        quizId: response.quizId,
-        resposta: response.resposta,
-        observacao: response.observacao,
-        imagens: response.imagens?.map((img: any) => img.id) || [],
-        createdAt: response.createdAt,
-        updatedAt: response.updatedAt
-      })));
       
       // Processar respostas salvas
       const initialFormData = processSavedResponses(savedResponses);
@@ -233,26 +216,6 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       setFormImagesBase64(loadedFormImagesBase64);
       
       // Console.log personalizado - Array de objetos do cache (Form1)
-      console.log('📱 [FORM1 FORMULÁRIO] Cache (perguntas e respostas):', {
-        perguntas: (quizData.items || []).map(item => ({
-          id: item.id,
-          pergunta: item.pergunta,
-          idPai: item.idPai
-        })),
-        respostas: (savedResponses || []).map((response: any) => ({
-          id: response.id,
-          quizId: response.quizId,
-          resposta: response.resposta,
-          observacao: response.observacao,
-          imagens: response.imagens?.map((img: any) => img.id) || [],
-          createdAt: response.createdAt,
-          updatedAt: response.updatedAt
-        })),
-        imagens: perguntasImagensQuiz.map(img => ({
-          idPergunta: img.idPergunta,
-          imagemUri: img.imagemUri
-        }))
-      });
 
       logForm('carregado', 'formulario_ordem', { 
         orderServiceId, 

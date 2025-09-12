@@ -18,16 +18,6 @@ export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico
       orderNumber: orderData.numeroOrdemServico
     });
     
-    // Console.log personalizado para debug em produção
-    console.log('📋 [ORDER SERVICE] OS carregada:', {
-      data: orderData.data,
-      os: orderData.numeroOrdemServico,
-      protocolo: orderData.protocolo,
-      status: orderData.status,
-      nomeCliente: orderData.nomeCliente,
-      endereco: orderData.endereco
-    });
-    
     return orderData;
   } catch (error) {
     logError('OrderService', 'Erro online, tentando carregar do cache offline', { orderId: ordemId });
@@ -43,15 +33,7 @@ export const fetchOrderDetails = async (ordemId: number): Promise<OrdemDeServico
         orderNumber: cachedOrder.numeroOrdemServico
       });
       
-      // Console.log personalizado para debug em produção
-      console.log('📱 [ORDER SERVICE] OS carregada do cache offline:', {
-        data: cachedOrder.data,
-        os: cachedOrder.numeroOrdemServico,
-        protocolo: cachedOrder.protocolo,
-        status: cachedOrder.status,
-        nomeCliente: cachedOrder.nomeCliente,
-        endereco: cachedOrder.endereco
-      });
+      // OS carregada do cache offline
       return cachedOrder;
     }
     
