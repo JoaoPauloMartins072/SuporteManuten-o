@@ -54,9 +54,6 @@ const OsAgendados: React.FC = () => {
       try {
         setLoading(true);
 
-        // Primeiro, carregar lista de OSs baixadas para verificar status
-        await refreshDownloadList();
-
         // Tentar carregar da API
         try {
           const schedules = await fetchSchedule();
@@ -65,7 +62,6 @@ const OsAgendados: React.FC = () => {
             setOrdensDeServico(schedules);
             setFilteredOrdens(schedules);
             setIsUsingOfflineData(false);
-            console.log('📡 [OsAgendados] Dados carregados da API:', schedules.length);
           } else {
             setOrdensDeServico([]);
             setFilteredOrdens([]);
@@ -116,7 +112,6 @@ const OsAgendados: React.FC = () => {
   // Listener para recarregar dados quando a tela receber foco
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
-      console.log('🔄 [OsAgendados] Tela recebeu foco, recarregando dados...');
       reloadData();
     });
 

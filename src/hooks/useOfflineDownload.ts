@@ -29,7 +29,10 @@ export const useOfflineDownload = (): UseOfflineDownloadReturn => {
     try {
       const list = await OfflineDownloadService.getDownloadedOSList();
       setDownloadedOSList(list);
-      logProcess('useOfflineDownload', 'Lista de downloads atualizada', { count: list.length });
+      // Log apenas se houver mudanças significativas
+      if (list.length > 0) {
+        logProcess('useOfflineDownload', 'Downloads atualizados', { count: list.length });
+      }
     } catch (error) {
       logError('useOfflineDownload', 'Erro ao carregar lista de downloads', { error });
     }

@@ -7,12 +7,18 @@ import AppNavigator from './src/navigation/AppNavigator';
 import { ErrorProvider } from './src/context/ErrorContext';
 import { SessionManagerProvider } from './src/context/SessionManagerContext';
 import { initializeSyncService } from './src/services/syncService';
+import { initializeAuthService } from './src/services/authService';
 
 export default function App() {
   useEffect(() => {
     // Inicializar serviços essenciais
-    initializeSyncService();
-    console.log('🚀 [APP] Serviços inicializados');
+    const initializeServices = async () => {
+      initializeSyncService();
+      await initializeAuthService();
+      console.log('🚀 [APP] Serviços inicializados');
+    };
+    
+    initializeServices();
   }, []);
 
   return (

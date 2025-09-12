@@ -67,16 +67,6 @@ export const fetchSchedule = async (): Promise<IAgendamento[]> => {
     
     logSuccess('OrderService', 'Lista de OSs agendadas carregada online', { count: schedules.length });
     
-    // Console.log personalizado para debug em produção - todas as ordens geradas
-    console.log('📋 [ORDER SERVICE] Todas as ordens geradas:', schedules.map(order => ({
-      data: order.data,
-      os: order.numeroOrdemServico,
-      protocolo: order.protocolo,
-      status: order.status,
-      nomeCliente: order.nomeCliente,
-      endereco: order.endereco
-    })));
-    
     // Salva no cache offline para uso futuro
     await OfflineOrderService.saveScheduledOrders(schedules);
     

@@ -1,25 +1,14 @@
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { refreshAuthToken, logout } from './authService';
+import { getToken, removeToken } from './tokenService';
 
-// Função para obter o token do AsyncStorage
-const getToken = async () => {
-  try {
-    const token = await AsyncStorage.getItem('token');
-    return token;
-  } catch (error) {
-    console.error('Erro ao obter token do AsyncStorage:', error);
-    return null;
-  }
-};
+// Callbacks para quebrar o require cycle
+let refreshTokenCallback: (() => Promise<boolean>) | null = null;
+let logoutCallback: (() => Promise<void>) | null = null;
 
-// Função para remover o token do AsyncStorage
-const removeToken = async () => {
-  try {
-    await AsyncStorage.removeItem('token');
-  } catch (error) {
-    console.error('Erro ao remover token do AsyncStorage:', error);
-  }
+// Função para registrar callbacks
+export const setAuthCallbacks = (refresh: () => Promise<boolean>, logout: () => Promise<void>) => {
+  refreshTokenCallback = refresh;
+  logoutCallback = logout;
 };
 
 // Criação da instância Axios
@@ -65,7 +54,9 @@ api.interceptors.response.use(
         // Verificar se é uma tentativa de refresh para evitar loop infinito
         if (originalRequest._retry) {
           console.error('Refresh token falhou, fazendo logout');
-          await logout();
+          if (logoutCallback) {
+            await logoutCallback();
+          }
           return Promise.reject(error);
         }
 
@@ -86,7 +77,7 @@ api.interceptors.response.use(
           console.log('Token expirado, tentando refresh automático...');
           originalRequest._retry = true;
           
-          const refreshSuccess = await refreshAuthToken();
+          const refreshSuccess = refreshTokenCallback ? await refreshTokenCallback() : false;
           if (refreshSuccess) {
             // Obter novo token
             const newToken = await getToken();
@@ -102,7 +93,9 @@ api.interceptors.response.use(
         }
 
         // Se chegou aqui, refresh falhou
-        await logout();
+        if (logoutCallback) {
+          await logoutCallback();
+        }
       }
     }
 

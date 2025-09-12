@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import api from './api';
 import { getAuthToken, removeAuthToken, setAuthToken } from './tokenService';
+import { setAuthCallbacks } from './api';
 import { shouldLogSubCategory } from '../config/loggingConfig';
+
+// Importar api após definir as funções para evitar require cycle
+let api: any = null;
 
 interface LoginRequest {
   email: string;
@@ -307,4 +310,14 @@ export const getAuthDebugInfo = async (): Promise<any> => {
     
     return null;
   }
+};
+
+// Função para inicializar o api e registrar callbacks
+export const initializeAuthService = async () => {
+  // Importar api dinamicamente para evitar require cycle
+  const apiModule = await import('./api');
+  api = apiModule.default;
+  
+  // Registrar callbacks
+  setAuthCallbacks(refreshAuthToken, logout);
 };

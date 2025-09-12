@@ -174,9 +174,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: 'bold',
     marginBottom: 20,
-    textShadowColor: '#000',
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 10,
+    textShadow: '2px 2px 10px #000',
   },
   input: {
     width: width * 0.8,
