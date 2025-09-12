@@ -79,8 +79,17 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
       const quizData = await fetchQuizImages();
       const items = quizData.items || [];
 
-      // Carrega as respostas do backend
-      const savedResponses = await fetchComissionamentoResponses(orderServiceId);
+      // Carrega as respostas do backend (pode retornar objeto vazio se não houver respostas)
+      let savedResponses = {};
+      try {
+        savedResponses = await fetchComissionamentoResponses(orderServiceId);
+      } catch (error) {
+        console.log('⚠️ [Comissionamento] Nenhuma resposta encontrada, continuando sem respostas salvas:', {
+          orderServiceId,
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+        savedResponses = {};
+      }
 
       // Formatar respostas
       const formData = savedResponses || {};

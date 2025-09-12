@@ -22,7 +22,7 @@ import { ValidationMessage } from './common/ValidationMessage';
 
 // Interface estendida para incluir dados do formulário
 interface FormularioOrdemData extends QuizApiResponse {
-  formData: Record<number, { text: string; selected: string; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>;
+  formData: Record<number, { text: string; selected: string | null; imagem?: File | Blob; imagens?: QuizResponseImage[]; isFromDatabase?: boolean; }>;
   perguntaImagens: PerguntaImagem[];
 }
 
@@ -129,8 +129,9 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     return savedResponses?.reduce((acc: any, response: any) => {
       acc[response.quizId] = {
         text: response.observacao || '',
-        selected: response.resposta || 'N/OK',
+        selected: response.resposta || null, // Mudança: null em vez de string vazia para campos vazios
         imagens: response.imagens || [],
+        isFromDatabase: true, // Flag para identificar que veio do banco
       };
       return acc;
     }, {}) || {};
@@ -190,8 +191,19 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
       // Se não há dados offline, carregar da API
       logForm('carregando_da_api', 'formulario_ordem', { orderServiceId });
-      const quizData = await fetchQuizData();
-      const savedResponses = await fetchSavedResponses(orderServiceId);
+      const quizData = await fetchQuizData(orderServiceId);
+      
+      // Tentar carregar respostas salvas, mas não falhar se não existirem
+      let savedResponses = [];
+      try {
+        savedResponses = await fetchSavedResponses(orderServiceId);
+      } catch (error) {
+        console.log('⚠️ [FORM1 FORMULÁRIO] Nenhuma resposta encontrada, continuando sem respostas salvas:', {
+          orderServiceId,
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+        savedResponses = [];
+      }
 
       // Console.log personalizado - Array de objetos das perguntas (Form1)
       console.log('📋 [FORM1 FORMULÁRIO] Perguntas do banco:', (quizData.items || []).map(item => ({
@@ -272,7 +284,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   };
 
   // Estados locais para formulário
-  const [formData, setFormData] = useState<Record<number, { text: string; selected: string; imagem?: File | Blob; imagens?: QuizResponseImage[]; }>>({});
+  const [formData, setFormData] = useState<Record<number, { text: string; selected: string | null; imagem?: File | Blob; imagens?: QuizResponseImage[]; isFromDatabase?: boolean; }>>({});
   const [submittedItems, setSubmittedItems] = useState<number[]>([]);
   const [sendingItems, setSendingItems] = useState<number[]>([]);
   const [perguntaImagens, setPerguntaImagens] = useState<PerguntaImagem[]>([]);
@@ -435,12 +447,14 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     const itemToSubmit = resultado?.items.find((item) => item.id === subItemId);
     const perguntas = perguntaImagens.filter((pergunta) => pergunta.idPergunta === subItemId);
     const base64Images = formImagesBase64[subItemId] || [];
+    const itemData = formData[subItemId];
 
     console.log('📋 [FormularioOrdem] Preparando dados para envio:', {
       subItemId,
       itemToSubmit: itemToSubmit?.id,
       perguntasCount: perguntas.length,
       base64ImagesCount: base64Images.length,
+      hasValidSelection: itemData?.selected && itemData.selected.trim() !== '' && itemData.selected !== null,
       base64Images: base64Images.map(img => ({
         id: img.id,
         fileName: img.fileName,
@@ -451,12 +465,18 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
     if (!itemToSubmit) return null;
 
+    // Verificar se tem seleção válida antes de enviar
+    if (!itemData?.selected || itemData.selected.trim() === '' || itemData.selected === '') {
+      console.log('❌ [FormularioOrdem] Não é possível enviar: campo de seleção vazio');
+      return null;
+    }
+
     const responseData = {
       orderServiceId: orderServiceId,
       quizId: itemToSubmit.id,
-      response: formData[itemToSubmit.id]?.selected || 'N/OK',
+      response: itemData.selected, // Usar valor selecionado (não mais fallback para 'N/OK')
       ArquivosUri: perguntas.map(pergunta => pergunta.imagemUri), // Para compatibilidade
-      observacao: formData[itemToSubmit.id]?.text || '',
+      observacao: itemData.text || '',
       imagensBase64: base64Images, // NOVO: Incluir imagens base64
     };
 
@@ -520,14 +540,29 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     );
   };
 
+  // Função para verificar se um item já tem resposta salva no banco
+  const hasSavedResponse = (itemId: number): boolean => {
+    const itemData = formData[itemId];
+    return (itemData as any)?.isFromDatabase === true;
+  };
+
   const handleSubmit = useCallback(async (subItemId: number) => {
     // Verificar se já foi enviado
     if (submittedItems.includes(subItemId)) {
       return;
     }
 
+    // Verificar se já tem resposta salva no banco
+    if (hasSavedResponse(subItemId)) {
+      console.log('⚠️ [FormularioOrdem] Item já tem resposta salva no banco, não pode ser enviado novamente');
+      return;
+    }
+
     const resposta = prepareResponseData(subItemId);
-    if (!resposta) return;
+    if (!resposta) {
+      console.log('❌ [FormularioOrdem] Dados inválidos para envio');
+      return;
+    }
 
     // Marcar como enviando
     setSendingItems(prev => [...prev, subItemId]);
@@ -588,21 +623,31 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         setSubmittedItems(prev => [...prev, subItemId]);
       }
     }
-  }, [submittedItems, sendingItems, formData, formImagesBase64, orderServiceId, saveOffline, isOnline]);
+  }, [submittedItems, sendingItems, formData, formImagesBase64, orderServiceId, saveOffline, isOnline, hasSavedResponse]);
 
-  // Função para verificar se um item tem dados válidos (foto ou comentário)
+  // Função para verificar se um item tem dados válidos (select + foto ou comentário)
   const isItemValid = (itemId: number): boolean => {
     const itemData = formData[itemId];
     if (!itemData) return false;
     
+    // Verificar se tem seleção válida (não vazia)
+    const hasValidSelection = Boolean(itemData.selected && itemData.selected.trim() !== '' && itemData.selected !== '');
+    
+    // Verificar se tem comentário ou imagem
     const hasComment = itemData.text && itemData.text.trim() !== '';
     const hasImages = formImagesBase64[itemId] && formImagesBase64[itemId].length > 0;
     
-    return hasComment || hasImages;
+    // Deve ter seleção E (comentário OU imagem)
+    return hasValidSelection && (hasComment || hasImages);
   };
 
   // Função para verificar se um item pode ser enviado
   const canSubmitItem = (itemId: number): boolean => {
+    // Se já tem resposta salva no banco, não pode enviar novamente
+    if (hasSavedResponse(itemId)) {
+      return false;
+    }
+    
     return isItemValid(itemId) && 
            !submittedItems.includes(itemId) && 
            !sendingItems.includes(itemId);
@@ -651,7 +696,10 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
   };
 
   if (loading) return <Text>Carregando dados...</Text>;
-  if (!resultado || !resultado.items) return <Text>Erro ao carregar perguntas.</Text>;
+
+  if (!resultado || !resultado.items || resultado.items.length === 0) {
+    return <Text>Nenhuma pergunta encontrada.</Text>;
+  }
 
   return (
     <View style={styles.container}>
@@ -691,6 +739,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                         value={formData[subItem.id]?.selected || null}
                         onChange={(value) => handleSelectChange(subItem.id, String(value))}
                         options={[
+                          { label: 'Selecione...', value: '' },
                           { label: 'N/OK', value: 'N/OK' },
                           { label: 'OK', value: 'OK' },
                           { label: 'N/A', value: 'N/A' }
@@ -716,9 +765,9 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
                       {/* Mensagem de validação - TESTE COM NOVO COMPONENTE */}
                       <ValidationMessage
-                        message="⚠️ Foto ou Comentário são obrigatórios"
+                        message="⚠️ Seleção, Foto ou Comentário são obrigatórios"
                         type="warning"
-                        visible={!isItemValid(subItem.id) && !submittedItems.includes(subItem.id)}
+                        visible={!isItemValid(subItem.id) && !submittedItems.includes(subItem.id) && !hasSavedResponse(subItem.id)}
                         style={styles.validationMessage}
                         textStyle={styles.validationText}
                       />
@@ -727,22 +776,24 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
                       <TouchableOpacity
                         style={[
                           styles.submitButton,
-                          (!canSubmitItem(subItem.id) || (subItem.idPai ? isSectionComplete(subItem.idPai) : false)) && styles.submitButtonDisabled
+                          (!canSubmitItem(subItem.id) || hasSavedResponse(subItem.id) || (subItem.idPai ? isSectionComplete(subItem.idPai) : false)) && styles.submitButtonDisabled
                         ]}
                         onPress={() => handleSubmit(subItem.id)}
-                        disabled={!canSubmitItem(subItem.id) || (subItem.idPai ? isSectionComplete(subItem.idPai) : false)}
+                        disabled={!canSubmitItem(subItem.id) || hasSavedResponse(subItem.id) || (subItem.idPai ? isSectionComplete(subItem.idPai) : false)}
                       >
                         <Text style={[
                           styles.submitButtonText,
-                          (!canSubmitItem(subItem.id) || (subItem.idPai ? isSectionComplete(subItem.idPai) : false)) && styles.submitButtonTextDisabled
+                          (!canSubmitItem(subItem.id) || hasSavedResponse(subItem.id) || (subItem.idPai ? isSectionComplete(subItem.idPai) : false)) && styles.submitButtonTextDisabled
                         ]}>
                           {sendingItems.includes(subItem.id) 
                             ? 'Enviando...' 
-                            : (subItem.idPai ? isSectionComplete(subItem.idPai) : false)
-                              ? 'Enviado' 
-                              : submittedItems.includes(subItem.id) 
+                            : hasSavedResponse(subItem.id)
+                              ? 'Enviado'
+                              : (subItem.idPai ? isSectionComplete(subItem.idPai) : false)
                                 ? 'Enviado' 
-                                : 'Enviar'
+                                : submittedItems.includes(subItem.id) 
+                                  ? 'Enviado' 
+                                  : 'Enviar'
                           }
                         </Text>
                       </TouchableOpacity>

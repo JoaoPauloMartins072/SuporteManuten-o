@@ -43,6 +43,49 @@
             "endereco": "Av. Brasil, 456",
             "dataAgendamento": "2025-08-02"
         }
-    ]
+    ],
+    "quiz": {
+        "items": [
+            {
+                "id": 1,
+                "pergunta": "Verificação de Segurança",
+                "idPai": null,
+                "tipo": "secao"
+            },
+            {
+                "id": 2,
+                "pergunta": "O equipamento está desligado e isolado?",
+                "idPai": 1,
+                "tipo": "pergunta"
+            },
+            {
+                "id": 3,
+                "pergunta": "Os equipamentos de proteção individual estão sendo utilizados?",
+                "idPai": 1,
+                "tipo": "pergunta"
+            },
+            {
+                "id": 4,
+                "pergunta": "Verificação Técnica",
+                "idPai": null,
+                "tipo": "secao"
+            },
+            {
+                "id": 5,
+                "pergunta": "O equipamento está funcionando corretamente?",
+                "idPai": 4,
+                "tipo": "pergunta"
+            },
+            {
+                "id": 6,
+                "pergunta": "Há vazamentos ou danos visíveis?",
+                "idPai": 4,
+                "tipo": "pergunta"
+            }
+        ],
+        "totalCount": 6,
+        "pageNumber": 1,
+        "pageSize": 40
+    }
 
 }

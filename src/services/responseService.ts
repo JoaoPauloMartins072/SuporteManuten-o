@@ -81,6 +81,15 @@ export const fetchQuizResponsesProcedimento = async (orderServiceId: number) => 
       console.log('Respostas do procedimento carregadas:', response.data);
       return response.data;
   } catch (error) {
+      // Se for erro 404 (não encontrado), retornar array vazio em vez de falhar
+      if (error instanceof Error && error.message.includes('404')) {
+        console.log('⚠️ [fetchQuizResponsesProcedimento] Nenhuma resposta encontrada para esta ordem de serviço:', {
+          orderServiceId,
+          message: 'Nenhuma resposta de procedimento encontrada para a Ordem de Serviço'
+        });
+        return [];
+      }
+      
       console.error('Erro ao buscar respostas do procedimento:', error);
       throw error;
   }
@@ -101,6 +110,15 @@ export const fetchComissionamentoResponses = async (orderServiceId: number): Pro
       8: data.testeRun === true ? "OK" : data.testeRun === false ? "N/OK" : "",
     };
   } catch (error) {
+    // Se for erro 404 (não encontrado), retornar objeto vazio em vez de falhar
+    if (error instanceof Error && error.message.includes('404')) {
+      console.log('⚠️ [fetchComissionamentoResponses] Nenhuma resposta encontrada para esta ordem de serviço:', {
+        orderServiceId,
+        message: 'Nenhuma resposta de comissionamento encontrada para a Ordem de Serviço'
+      });
+      return {};
+    }
+    
     console.error("Erro ao buscar respostas do comissionamento:", error);
     throw new Error("Erro ao buscar respostas do Comissionamento");
   }

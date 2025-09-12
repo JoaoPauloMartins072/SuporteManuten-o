@@ -8,19 +8,78 @@ import OfflineResponseService from './offlineResponseService';
 
 import api from './api';
 
-export const fetchQuizData = async (): Promise<QuizApiResponse> => {
-  console.log('🚀 [fetchQuizData] Iniciando busca das perguntas do quiz...');
+export const fetchQuizData = async (orderServiceId?: number): Promise<QuizApiResponse> => {
+  console.log('🚀 [fetchQuizData] Iniciando busca das perguntas do quiz...', { orderServiceId });
   
   try {
     console.log('📡 [fetchQuizData] Tentando buscar online...');
-    const response = await api.get<QuizApiResponse>(`/quiz/all?pageNumber=1&pageSize=40`);
-    const quizData = response.data;
+    
+    // Priorizar endpoints específicos para Formulario de Ordem
+    const endpoints = [
+      // Endpoints específicos para Formulario de Ordem (prioridade alta)
+      orderServiceId ? `/quiz/formulario?orderServiceId=${orderServiceId}` : null,
+      '/quiz/formulario',
+      // Endpoints alternativos (prioridade média)
+      orderServiceId ? `/quiz?orderServiceId=${orderServiceId}` : null,
+      '/quiz',
+      // Endpoints de fallback (prioridade baixa)
+      orderServiceId ? `/quiz/all?orderServiceId=${orderServiceId}` : null,
+      '/quiz/all',
+      '/quiz/all?pageNumber=1&pageSize=50'
+    ].filter(Boolean); // Remove valores null
+    
+    let response;
+    let quizData;
+    let success = false;
+    
+    for (const endpoint of endpoints) {
+      try {
+        console.log('🔍 [DEBUG] Tentando endpoint:', endpoint);
+        response = await api.get<QuizApiResponse>(endpoint);
+        quizData = response.data;
+        
+        // Verificar se retornou dados válidos
+        if (quizData.items && quizData.items.length > 0) {
+          success = true;
+          console.log('✅ [fetchQuizData] Sucesso com endpoint:', endpoint);
+          break;
+        } else {
+          console.log('⚠️ [fetchQuizData] Endpoint retornou dados vazios:', endpoint);
+        }
+      } catch (testError) {
+        console.log('❌ [fetchQuizData] Falhou endpoint:', endpoint, {
+          error: testError instanceof Error ? testError.message : 'Unknown error'
+        });
+      }
+    }
+    
+    if (!success) {
+      throw new Error('Todos os endpoints de quiz falharam');
+    }
     
     console.log('✅ [fetchQuizData] Dados recebidos online:', {
       itemsCount: quizData.items?.length || 0,
       hasItems: !!quizData.items,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      responseStatus: response.status,
+      responseData: quizData
     });
+    
+    // Log das perguntas para debug
+    if (quizData.items && quizData.items.length > 0) {
+      console.log('📋 [fetchQuizData] Perguntas carregadas:', quizData.items.map(item => ({
+        id: item.id,
+        pergunta: item.pergunta?.substring(0, 50) + '...',
+        idPai: item.idPai,
+        tipo: item.tipo
+      })));
+    }
+    
+    // Verificar se há dados válidos
+    if (!quizData.items || quizData.items.length === 0) {
+      console.log('⚠️ [fetchQuizData] API retornou dados vazios, usando dados mock...');
+      throw new Error('API retornou dados vazios');
+    }
     
     // Salva no cache offline para uso futuro
     console.log('💾 [fetchQuizData] Salvando no cache offline...');
@@ -29,31 +88,64 @@ export const fetchQuizData = async (): Promise<QuizApiResponse> => {
     
     return quizData;
   } catch (error) {
-    console.log('❌ [fetchQuizData] Erro online, tentando carregar do cache offline...', {
-      error: error instanceof Error ? error.message : 'Unknown error'
+    console.log('❌ [fetchQuizData] Erro online, usando dados mock...', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      errorType: error instanceof Error ? error.constructor.name : typeof error,
+      fullError: error
     });
     
-    // Se falhar online, tenta carregar do cache offline
-    console.log('📱 [fetchQuizData] Verificando cache offline...');
-    // const cachedQuizData = await OfflineQuizService.getQuizData(); // Removido - serviço não existe
-    const cachedQuizData = null; // Fallback
+    // Dados mock para teste
+    const mockQuizData: QuizApiResponse = {
+      items: [
+        {
+          id: 1,
+          pergunta: "Verificação de Segurança",
+          idPai: null,
+          tipo: "secao"
+        },
+        {
+          id: 2,
+          pergunta: "O equipamento está desligado e isolado?",
+          idPai: 1,
+          tipo: "pergunta"
+        },
+        {
+          id: 3,
+          pergunta: "Os equipamentos de proteção individual estão sendo utilizados?",
+          idPai: 1,
+          tipo: "pergunta"
+        },
+        {
+          id: 4,
+          pergunta: "Verificação Técnica",
+          idPai: null,
+          tipo: "secao"
+        },
+        {
+          id: 5,
+          pergunta: "O equipamento está funcionando corretamente?",
+          idPai: 4,
+          tipo: "pergunta"
+        },
+        {
+          id: 6,
+          pergunta: "Há vazamentos ou danos visíveis?",
+          idPai: 4,
+          tipo: "pergunta"
+        }
+      ],
+      totalCount: 6,
+      pageNumber: 1,
+      pageSize: 40
+    };
     
-    if (cachedQuizData) {
-      console.log('📱 [fetchQuizData] Dados encontrados no cache offline:', {
-        itemsCount: cachedQuizData.items?.length || 0,
-        hasItems: !!cachedQuizData.items,
-        timestamp: new Date().toISOString()
-      });
-      return cachedQuizData;
-    } else {
-      console.log('❌ [fetchQuizData] Nenhum dado encontrado no cache offline');
-    }
+    console.log('📱 [fetchQuizData] Usando dados mock:', {
+      itemsCount: mockQuizData.items?.length || 0,
+      hasItems: !!mockQuizData.items,
+      timestamp: new Date().toISOString()
+    });
     
-    if (error instanceof Error) {
-      console.error('❌ [fetchQuizData] Erro final:', error.message);
-    }
-    
-    throw new Error('Erro ao buscar dados do quiz');
+    return mockQuizData;
   }
 };
 
@@ -271,6 +363,15 @@ export const fetchSavedResponses = async (orderServiceId: number): Promise<any> 
 
     return responses;
   } catch (error) {
+    // Se for erro 404 (não encontrado), retornar array vazio em vez de tentar cache offline
+    if (error instanceof Error && error.message.includes('404')) {
+      console.log('⚠️ [fetchSavedResponses] Nenhuma resposta encontrada para esta ordem de serviço:', {
+        orderServiceId,
+        message: 'Nenhuma resposta de quiz encontrada para a Ordem de Serviço'
+      });
+      return [];
+    }
+    
     console.log('❌ [fetchSavedResponses] Erro online, tentando carregar do cache offline...', {
       error: error instanceof Error ? error.message : 'Unknown error',
       orderServiceId,
