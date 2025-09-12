@@ -609,7 +609,24 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     return allImages;
   };
 
-  // Função para verificar se uma seção tem respostas válidas
+  // Função para verificar se uma seção tem respostas salvas no banco
+  const hasSavedResponses = (parentId: number): boolean => {
+    if (!resultado) return false;
+    
+    const sectionItems = resultado.items.filter((item) => item.idPai === parentId);
+    if (sectionItems.length === 0) return false;
+    
+    // Verificar se todos os itens têm respostas salvas no banco (formData inicial)
+    return sectionItems.every(item => {
+      const savedItem = resultado.formData[item.id];
+      const hasComment = savedItem?.comentario && savedItem.comentario.trim() !== '';
+      const hasImages = savedItem?.imagens && savedItem.imagens.length > 0;
+      
+      return hasComment || hasImages;
+    });
+  };
+
+  // Função para verificar se uma seção tem respostas válidas no frontend
   const isSectionValid = (parentId: number): boolean => {
     if (!resultado) return false;
     
@@ -618,30 +635,11 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     // Se não há itens na seção, não é válida
     if (sectionItems.length === 0) return false;
     
-    // Verificar se todos os itens têm pelo menos uma resposta (foto OU comentário)
+    // Verificar se todos os itens têm pelo menos uma resposta (foto OU comentário) no frontend
     return sectionItems.every(item => {
       const formItem = formData[item.id];
       const hasComment = formItem?.comentario && formItem.comentario.trim() !== '';
-      const hasImages = formItem?.imagens && formItem.imagens.length > 0;
-      
-      return hasComment || hasImages;
-    });
-  };
-
-  // Função para verificar se todas as respostas de uma seção estão preenchidas
-  const isSectionComplete = (parentId: number): boolean => {
-    if (!resultado) return false;
-    
-    const sectionItems = resultado.items.filter((item) => item.idPai === parentId);
-    
-    // Se não há itens na seção, não está completa
-    if (sectionItems.length === 0) return false;
-    
-    // Verificar se todos os itens têm select preenchido E (comentário OU imagem)
-    return sectionItems.every(item => {
-      const formItem = formData[item.id];
-      const hasComment = formItem?.comentario && formItem.comentario.trim() !== '';
-      const hasImages = formItem?.imagens && formItem.imagens.length > 0;
+      const hasImages = procedimentoImagesBase64[item.id] && procedimentoImagesBase64[item.id].length > 0;
       
       return hasComment || hasImages;
     });
@@ -649,9 +647,38 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
 
   // Função para verificar se uma seção pode ser enviada
   const canSubmitSection = (parentId: number): boolean => {
-    return isSectionValid(parentId) && 
-           !submittedSections.includes(parentId) && 
-           !sendingSections.includes(parentId);
+    // Se já foi enviado, não pode enviar novamente
+    if (submittedSections.includes(parentId)) {
+      return false;
+    }
+    
+    // Se já tem respostas salvas no banco, não pode enviar novamente
+    if (hasSavedResponses(parentId)) {
+      return false;
+    }
+    
+    // Se está enviando, não pode enviar
+    if (sendingSections.includes(parentId)) {
+      return false;
+    }
+    
+    // Verificar se todos os campos estão preenchidos no frontend
+    return isSectionValid(parentId);
+  };
+
+  // Função para verificar se todas as respostas de uma seção estão preenchidas (para exibição)
+  const isSectionComplete = (parentId: number): boolean => {
+    // Se já foi enviado, está completa
+    if (submittedSections.includes(parentId)) {
+      return true;
+    }
+    
+    // Se tem respostas salvas no banco, está completa
+    if (hasSavedResponses(parentId)) {
+      return true;
+    }
+    
+    return false;
   };
 
   const renderItems = (parentId: number) => {
@@ -724,7 +751,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             {renderItems(parent.id)}
             
             {/* Mensagem de validação */}
-            {!isSectionValid(parent.id) && !submittedSections.includes(parent.id) && (
+            {!isSectionValid(parent.id) && !hasSavedResponses(parent.id) && !submittedSections.includes(parent.id) && (
               <View style={styles.validationMessage}>
                 <Text style={styles.validationText}>
                   ⚠️ Foto ou Comentário são obrigatórios para cada pergunta
@@ -735,19 +762,19 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             <TouchableOpacity
               style={[
                 styles.submitButton,
-                (!canSubmitSection(parent.id) || isSectionComplete(parent.id)) && styles.submitButtonDisabled
+                !canSubmitSection(parent.id) && styles.submitButtonDisabled
               ]}
               onPress={() => handleSectionSubmit(parent.id)}
-              disabled={!canSubmitSection(parent.id) || isSectionComplete(parent.id)}
+              disabled={!canSubmitSection(parent.id)}
             >
               <Text style={[
                 styles.submitButtonText,
-                (!canSubmitSection(parent.id) || isSectionComplete(parent.id)) && styles.submitButtonTextDisabled
+                !canSubmitSection(parent.id) && styles.submitButtonTextDisabled
               ]}>
                 {sendingSections.includes(parent.id) 
                   ? 'Enviando...' 
-                  : isSectionComplete(parent.id)
-                    ? 'Enviado' 
+                  : hasSavedResponses(parent.id)
+                    ? 'Enviado'
                     : submittedSections.includes(parent.id) 
                       ? 'Enviado' 
                       : 'Enviar Respostas'
@@ -756,7 +783,7 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             </TouchableOpacity>
 
             {/* Mensagem de sucesso ao enviar */}
-            {submittedSections.includes(parent.id) && (
+            {(submittedSections.includes(parent.id) || hasSavedResponses(parent.id)) && (
               <View style={styles.enviado}>
                 <Text style={styles.enviadoText}>Seção enviada com sucesso!</Text>
               </View>

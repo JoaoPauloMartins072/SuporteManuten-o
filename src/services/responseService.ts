@@ -3,10 +3,34 @@ import mime from "mime";
 
 export const enviarRespostasComissionamento = async (ordemServicoId: number, dados: any): Promise<void> => {
   try {
-    const response = await api.post('/orderServiceResponse/create', dados);
-    console.log('Respostas de comissionamento enviadas com sucesso:', response.data);
+    console.log('📤 [enviarRespostasComissionamento] Dados recebidos:', { ordemServicoId, dados });
+    console.log('📤 [enviarRespostasComissionamento] Chaves dos dados:', Object.keys(dados));
+    
+    // Mapear as respostas para os campos booleanos da tabela OrdemServicoResponse
+    // Vamos usar os IDs reais que estão sendo enviados
+    const requestData = {
+      ordemServicoId: ordemServicoId,
+      // Mapear baseado nos IDs reais que estão sendo enviados
+      instalacaoReportPadrao: dados[2] === 'OK' || false,
+      checkListPreenchido: dados[3] === 'OK' || false,
+      documentoFoto: dados[4] === 'OK' || false,
+      ordemAssinada: dados[5] === 'OK' || false,
+      testeRun: dados[7] === 'OK' || false,
+      testeFuncionamento: dados[8] === 'OK' || false
+    };
+    
+    console.log('📤 [enviarRespostasComissionamento] Dados mapeados:', requestData);
+    console.log('📤 [enviarRespostasComissionamento] Endpoint: /orderServiceResponse/create');
+    
+    const response = await api.post('/orderServiceResponse/create', requestData);
+    console.log('✅ [enviarRespostasComissionamento] Respostas enviadas com sucesso:', response.data);
   } catch (error) {
-    console.error('Erro ao enviar respostas de comissionamento:', error);
+    console.error('❌ [enviarRespostasComissionamento] Erro ao enviar respostas:', error);
+    console.error('❌ [enviarRespostasComissionamento] Detalhes do erro:', {
+      message: error.message,
+      status: error.response?.status,
+      data: error.response?.data
+    });
     throw error;
   }
 };

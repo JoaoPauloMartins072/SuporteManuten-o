@@ -205,10 +205,11 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     const sectionItems = resultado?.items.filter(item => item.idPai === sectionId) || [];
     const sectionResponses: { [key: number]: string } = {};
     
-    // Coletar respostas da seção
+    // Coletar respostas da seção (filtrar opção "Selecione...")
     sectionItems.forEach(item => {
-      if (formData[item.id]) {
-        sectionResponses[item.id] = formData[item.id];
+      const value = formData[item.id];
+      if (value && value.trim() !== '' && value !== 'Selecione...') {
+        sectionResponses[item.id] = value;
       }
     });
 
@@ -335,26 +336,63 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
     }
   };
 
-  // Função para verificar se uma seção pode ser enviada
-  const canSubmitSection = (sectionId: number): boolean => {
-    return !submittedItems.includes(sectionId) && !sendingItems.includes(sectionId);
-  };
-
-  // Função para verificar se todas as respostas de uma seção estão preenchidas
-  const isSectionComplete = (sectionId: number): boolean => {
+  // Função para verificar se uma seção tem respostas salvas no banco
+  const hasSavedResponses = (sectionId: number): boolean => {
     if (!resultado) return false;
     
-    // Para Comissionamento, verificar se todos os selects estão preenchidos
     const sectionItems = resultado.items.filter((item) => item.idPai === sectionId);
-    
-    // Se não há itens na seção, não está completa
     if (sectionItems.length === 0) return false;
     
-    // Verificar se todos os itens têm select preenchido
+    // Verificar se todos os itens têm respostas salvas no banco (formData inicial)
+    return sectionItems.every(item => {
+      const savedValue = resultado.formData[item.id];
+      return savedValue && savedValue.trim() !== '' && savedValue !== 'Selecione...';
+    });
+  };
+
+  // Função para verificar se uma seção pode ser enviada
+  const canSubmitSection = (sectionId: number): boolean => {
+    // Se já foi enviado, não pode enviar novamente
+    if (submittedItems.includes(sectionId)) {
+      return false;
+    }
+    
+    // Se já tem respostas salvas no banco, não pode enviar novamente
+    if (hasSavedResponses(sectionId)) {
+      return false;
+    }
+    
+    // Se está enviando, não pode enviar
+    if (sendingItems.includes(sectionId)) {
+      return false;
+    }
+    
+    // Verificar se todos os campos estão preenchidos no frontend
+    if (!resultado) return false;
+    
+    const sectionItems = resultado.items.filter((item) => item.idPai === sectionId);
+    if (sectionItems.length === 0) return false;
+    
+    // Verificar se todos os itens têm select preenchido no frontend (excluir "Selecione...")
     return sectionItems.every(item => {
       const formValue = formData[item.id];
-      return formValue && formValue.trim() !== '';
+      return formValue && formValue.trim() !== '' && formValue !== 'Selecione...';
     });
+  };
+
+  // Função para verificar se todas as respostas de uma seção estão preenchidas (para exibição)
+  const isSectionComplete = (sectionId: number): boolean => {
+    // Se já foi enviado, está completa
+    if (submittedItems.includes(sectionId)) {
+      return true;
+    }
+    
+    // Se tem respostas salvas no banco, está completa
+    if (hasSavedResponses(sectionId)) {
+      return true;
+    }
+    
+    return false;
   };
 
   if (loading) return <Text>Carregando...</Text>;
@@ -384,6 +422,10 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
               ]}
               placeholder="Selecione uma opção"
             />
+            {/* Mensagem de validação */}
+            {(!formData[item.id] || formData[item.id] === 'Selecione...') && !hasSavedResponses(1) && !submittedItems.includes(1) && (
+              <Text style={styles.validationMessage}>⚠️ Campo obrigatório</Text>
+            )}
           </View>
         ))}
 
@@ -409,6 +451,10 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
               ]}
               placeholder="Selecione uma opção"
             />
+            {/* Mensagem de validação */}
+            {(!formData[item.id] || formData[item.id] === 'Selecione...') && !hasSavedResponses(6) && !submittedItems.includes(6) && (
+              <Text style={styles.validationMessage}>⚠️ Campo obrigatório</Text>
+            )}
           </View>
         ))}
         
@@ -416,26 +462,26 @@ const Comissionamento: React.FC<ComissionamentoProps> = ({ orderServiceId }) => 
           <TouchableOpacity
             style={[
               styles.submitButton,
-              (!canSubmitSection(6) || isSectionComplete(6)) && styles.submitButtonDisabled
+              !canSubmitSection(6) && styles.submitButtonDisabled
             ]}
             onPress={() => handleSectionSubmit(6)}
-            disabled={!canSubmitSection(6) || isSectionComplete(6)}
+            disabled={!canSubmitSection(6)}
           >
             <Text style={[
               styles.submitButtonText,
-              (!canSubmitSection(6) || isSectionComplete(6)) && styles.submitButtonTextDisabled
+              !canSubmitSection(6) && styles.submitButtonTextDisabled
             ]}>
               {sendingItems.includes(6) 
                 ? 'Enviando...' 
-                : isSectionComplete(6)
-                  ? 'Enviado' 
+                : hasSavedResponses(6)
+                  ? 'Enviado'
                   : submittedItems.includes(6) 
                     ? 'Enviado' 
                     : 'Enviar Respostas'
               }
             </Text>
           </TouchableOpacity>
-          {submittedItems.includes(6) && (
+          {(submittedItems.includes(6) || hasSavedResponses(6)) && (
             <View style={styles.enviado}>
               <Text style={styles.enviadoText}>Respostas enviadas com sucesso!</Text>
             </View>
@@ -521,6 +567,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#e0e0e0',
     marginVertical: 20,
     marginHorizontal: 5,
+  },
+  validationMessage: {
+    color: '#d32f2f',
+    fontSize: 12,
+    marginTop: 4,
+    marginLeft: 4,
   },
 });
 
