@@ -168,11 +168,22 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
             // Tentar buscar imagens para este responseId
             const imageResponse = await api.get(`/quizReportResponseImagens?quizReportResponseId=${responseId}`);
             if (imageResponse.data && imageResponse.data.length > 0) {
-              // Imagens encontradas para responseId
-              return imageResponse.data.map((img: any) => ({
-                idPergunta: responseId,
-                imagemUri: img.imagemUrl
-              }));
+              // Processar cada imagem para obter URL válida
+              const imagePromises = imageResponse.data.map(async (img: any) => {
+                try {
+                  const validUrl = await fetchProcedureImageByUrl(img.imagemUrl);
+                  return {
+                    idPergunta: responseId,
+                    imagemUri: validUrl
+                  };
+                } catch (error) {
+                  console.error(`❌ [Procedimento] Erro ao processar imagem ${img.imagemUrl}:`, error);
+                  return null;
+                }
+              });
+              
+              const processedImages = await Promise.all(imagePromises);
+              return processedImages.filter(img => img !== null);
             }
             return [];
           } catch (error) {
@@ -566,6 +577,27 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     });
   };
 
+  // Função para converter Base64 ou ID para URL válida
+  const convertToValidImageUrl = (imageData: string): string => {
+    // Se já é uma URL válida (http/https/data), retornar diretamente
+    if (imageData.startsWith('http://') || imageData.startsWith('https://') || imageData.startsWith('data:')) {
+      return imageData;
+    }
+    
+    // Se é Base64, adicionar prefixo data:image
+    if (imageData.startsWith('/9j/') || imageData.startsWith('iVBORw0KGgo') || imageData.startsWith('UklGR')) {
+      return `data:image/jpeg;base64,${imageData}`;
+    }
+    
+    // Se é apenas um ID, construir URL da API (usando a mesma base URL do api.ts)
+    if (imageData.length > 20 && !imageData.includes('/')) {
+      return `https://localhost:7210/api/storage/image/${imageData}`;
+    }
+    
+    // Fallback: retornar como está
+    return imageData;
+  };
+
   // Função para obter imagens de um item específico
   const getItemImages = (itemId: number): string[] => {
     // Primeiro, tentar pegar imagens do formData (imagens novas)
@@ -582,9 +614,10 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
     // Se não há imagens novas, usar as salvas do banco
     const allImages = formImages.length > 0 ? formImages : savedImages;
     
-    // getItemImages - silenciar log verboso
+    // Converter todas as imagens para URLs válidas
+    const validImages = allImages.map(convertToValidImageUrl);
     
-    return allImages;
+    return validImages;
   };
 
   // Função para verificar se uma seção tem respostas salvas no banco

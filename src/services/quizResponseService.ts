@@ -12,9 +12,9 @@ const uriToBlob = async (uri: string): Promise<Blob> => {
 export const submitQuizResponse = async (
   orderServiceId: number,
   quizId: number,
-  observacao: string,
+  response: string, // Padronizado conforme backend
   reprovacao: boolean,
-  responseValue: string, // Renomeado para evitar conflito
+  observacao: string,
   arquivosUri: string[],
   imagensBase64?: ImageBase64Data[] // NOVO: Parâmetro para imagens base64
 ): Promise<void> => {
@@ -22,9 +22,9 @@ export const submitQuizResponse = async (
     console.log('🔍 [quizResponseService] DEBUG - Parâmetros recebidos:', {
       orderServiceId,
       quizId,
-      observacao,
+      response,
       reprovacao,
-      responseValue,
+      observacao,
       arquivosUriCount: arquivosUri.length,
       imagensBase64Count: imagensBase64?.length || 0,
       imagensBase64: imagensBase64
@@ -49,12 +49,12 @@ export const submitQuizResponse = async (
       // Usar os URIs convertidos no FormData
       const formData = new FormData();
       
-      // Adicionar campos básicos
-      formData.append("OrderServiceId", orderServiceId.toString());
-      formData.append("QuizId", quizId.toString());
-      formData.append("Observacao", observacao || '');
-      formData.append("Reprovacao", reprovacao ? 'true' : 'false');
-      formData.append("Response", responseValue);
+      // Adicionar campos básicos conforme estrutura padronizada
+      formData.append("orderServiceId", orderServiceId.toString());
+      formData.append("quizId", quizId.toString());
+      formData.append("response", response);
+      formData.append("reprovacao", reprovacao ? 'true' : 'false');
+      formData.append("observacao", observacao || 'N/A');
 
       // Adicionar imagens como URIs no FormData
       for (const uri of arquivosUri) {
@@ -74,17 +74,26 @@ export const submitQuizResponse = async (
         }
       }
 
-      // Log do FormData antes do envio
+      // Log detalhado do FormData antes do envio
       console.log('📤 [quizResponseService] FormData preparado:', {
-        orderServiceId,
-        quizId,
-        observacao,
-        reprovacao,
-        responseValue,
+        orderServiceId: orderServiceId,
+        orderServiceIdType: typeof orderServiceId,
+        quizId: quizId,
+        quizIdType: typeof quizId,
+        observacao: observacao,
+        observacaoType: typeof observacao,
+        reprovacao: reprovacao,
+        reprovacaoType: typeof reprovacao,
+        responseValue: response,
+        responseValueType: typeof response,
         arquivosCount: arquivosUri.length
       });
+      
+      // Log dos valores exatos que serão enviados
+      console.log('📤 [quizResponseService] Valores exatos do FormData:');
+      // Removido o loop de entries pois FormData.entries() não é confiável no React Native
 
-      const apiResponse = await api.post('quizResponse/create', formData, {
+      const apiResponse = await api.post('/quizResponse/create', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -112,9 +121,9 @@ export const submitQuizResponse = async (
       // Adicionando os campos ao FormData
       formData.append("OrderServiceId", orderServiceId.toString());
       formData.append("QuizId", quizId.toString());
-      formData.append("Observacao", observacao || '');
+      formData.append("Observacao", observacao || 'N/A');
       formData.append("Reprovacao", reprovacao ? 'true' : 'false');
-      formData.append("Response", responseValue);
+      formData.append("Response", response);
       
 
       arquivosUri.forEach(async (uri: string, index: number) => {
@@ -126,7 +135,7 @@ export const submitQuizResponse = async (
         } as any);
       });
 
-      const apiResponse = await api.post('quizResponse/create', formData, {
+      const apiResponse = await api.post('/quizResponse/create', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -138,7 +147,7 @@ export const submitQuizResponse = async (
         console.error('❌ [quizResponseService] Erro ao enviar dados:', apiResponse.status);
       }
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('❌ [quizResponseService] Erro ao enviar dados:', {
       error,
       message: error.message,

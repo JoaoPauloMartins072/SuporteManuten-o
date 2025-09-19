@@ -22,7 +22,7 @@ export const fetchProcedureImages = async (orderServiceId: number): Promise<Proc
       console.log('🖼️ [ProcedureImageService] Imagens de procedimento carregadas:', response.data);
       return response.data || [];
     } catch (endpointError) {
-      console.log('⚠️ [ProcedureImageService] Endpoint específico falhou, tentando endpoint genérico:', endpointError.message);
+      console.log('⚠️ [ProcedureImageService] Endpoint específico falhou, tentando endpoint genérico:', endpointError instanceof Error ? endpointError.message : String(endpointError));
       
       // Fallback: usar o endpoint genérico de imagens
       const response = await api.get(`/quizResponseImagens`, {
@@ -71,8 +71,12 @@ export const fetchProcedureImageByUrl = async (imageUrl: string): Promise<string
       return imageUrl;
     }
     
-    // Se não, tentar carregar via fetch
-    const response = await fetch(imageUrl);
+    // Se é apenas um ID, construir a URL completa da API
+    const fullUrl = `https://alltec-api.ibasolutions.com.br/alltec/api/storage/image/${imageUrl}`;
+    console.log('🖼️ [ProcedureImageService] Construindo URL completa:', fullUrl);
+    
+    // Tentar carregar via fetch
+    const response = await fetch(fullUrl);
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }

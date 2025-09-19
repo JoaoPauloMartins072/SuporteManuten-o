@@ -550,9 +550,9 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       await submitQuizResponse(
         resposta.orderServiceId,
         resposta.quizId,
-        resposta.observacao,
+        resposta.response, // Padronizado conforme backend
         false, // reprovacao sempre false agora
-        resposta.response,
+        resposta.observacao,
         resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string'),
         resposta.imagensBase64 || [] // NOVO: Incluir imagens base64
       );
@@ -636,6 +636,35 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     });
   };
 
+  // Função para converter Base64 ou ID para URL válida (copiada do Procedimento)
+  const convertToValidImageUrl = (imageData: string): string => {
+    console.log('🔄 [FormularioOrdem] convertToValidImageUrl input:', imageData);
+    
+    // Se já é uma URL válida (http/https/data), retornar diretamente
+    if (imageData.startsWith('http://') || imageData.startsWith('https://') || imageData.startsWith('data:')) {
+      console.log('✅ [FormularioOrdem] URL já válida:', imageData);
+      return imageData;
+    }
+    
+    // Se é Base64, adicionar prefixo data:image
+    if (imageData.startsWith('/9j/') || imageData.startsWith('iVBORw0KGgo') || imageData.startsWith('UklGR')) {
+      const result = `data:image/jpeg;base64,${imageData}`;
+      console.log('✅ [FormularioOrdem] Convertido Base64:', result.substring(0, 50) + '...');
+      return result;
+    }
+    
+    // Se é apenas um ID, construir URL da API (usando a mesma base URL do api.ts)
+    if (imageData.length > 20 && !imageData.includes('/')) {
+      const result = `https://localhost:7210/api/storage/image/${imageData}`;
+      console.log('✅ [FormularioOrdem] Convertido ID para URL:', result);
+      return result;
+    }
+    
+    // Fallback: retornar como está
+    console.log('⚠️ [FormularioOrdem] Fallback - retornando como está:', imageData);
+    return imageData;
+  };
+
   // Função para obter imagens de um item específico (similar ao Procedimento)
   const getItemImages = (itemId: number): string[] => {
     // Primeiro, tentar pegar imagens do formData (imagens novas)
@@ -648,14 +677,52 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       .map(img => img.imagemUri)
       .filter(uri => uri !== ''); // Filtrar URIs vazias
     
+    console.log('🖼️ [FormularioOrdem] getItemImages debug:', {
+      itemId,
+      formImagesCount: formImages.length,
+      savedImagesCount: savedImages.length,
+      formImages: formImages,
+      savedImages: savedImages
+    });
+    
     // Se há imagens novas no formulário, usar apenas elas (prioridade)
     // Se não há imagens novas, usar as salvas do banco
     if (formImages.length > 0) {
-      const mappedImages = formImages.map(img => typeof img === 'string' ? img : img.url || '');
-      return mappedImages.filter((img): img is string => img !== '');
+      // Mapear corretamente as imagens do formData (QuizResponseImage[])
+      const mappedImages = formImages.map(img => {
+        if (typeof img === 'string') {
+          return img;
+        } else if (img && typeof img === 'object') {
+          // Se é um QuizResponseImage, usar o campo 'url'
+          if ('url' in img && typeof img.url === 'string') {
+            return img.url;
+          }
+          // Fallback para outros campos possíveis
+          const uri = (img as any).url || (img as any).uri || (img as any).base64;
+          if (uri && typeof uri === 'string') {
+            return uri;
+          }
+          // Se não conseguir extrair URI, tentar converter o objeto para string
+          return String(img);
+        }
+        return '';
+      }).filter(img => img !== '' && typeof img === 'string');
+      
+      console.log('🖼️ [FormularioOrdem] Usando formImages (antes da conversão):', mappedImages);
+      
+      // Converter IDs para URLs válidas (como no Procedimento)
+      const convertedImages = mappedImages.map(convertToValidImageUrl);
+      console.log('🖼️ [FormularioOrdem] Usando formImages (após conversão):', convertedImages);
+      return convertedImages;
     }
     
-    return savedImages.filter((img): img is string => img !== '');
+    const result = savedImages.filter((img): img is string => img !== '');
+    console.log('🖼️ [FormularioOrdem] Usando savedImages (antes da conversão):', result);
+    
+    // Converter IDs para URLs válidas (como no Procedimento)
+    const convertedSavedImages = result.map(convertToValidImageUrl);
+    console.log('🖼️ [FormularioOrdem] Usando savedImages (após conversão):', convertedSavedImages);
+    return convertedSavedImages;
   };
 
   if (loading) return <Text>Carregando dados...</Text>;
