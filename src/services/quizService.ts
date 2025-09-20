@@ -49,10 +49,6 @@ const getMockQuizData = (): QuizApiResponse => {
 
 export const fetchQuizData = async (orderServiceId?: number): Promise<QuizApiResponse> => {
   try {
-    console.log('🚀 [fetchQuizData] Iniciando busca de dados do quiz...', {
-      orderServiceId,
-      timestamp: new Date().toISOString()
-    });
     
     // Priorizar endpoints que funcionam no backend
     const endpoints = [
@@ -68,72 +64,37 @@ export const fetchQuizData = async (orderServiceId?: number): Promise<QuizApiRes
     
     for (const endpoint of endpoints) {
       try {
-        console.log(`🔍 [fetchQuizData] Tentando endpoint: ${endpoint}`);
         response = await api.get<QuizApiResponse>(endpoint as string);
         quizData = response.data;
         
         // Verificar se retornou dados válidos
         if (quizData && (quizData as any).items && (quizData as any).items.length > 0) {
-          console.log(`✅ [fetchQuizData] Sucesso no endpoint: ${endpoint}`, {
-            itemsCount: (quizData as any).items.length,
-            hasItems: !!(quizData as any).items
-          });
           success = true;
           break;
         } else {
-          console.log(`⚠️ [fetchQuizData] Endpoint ${endpoint} retornou dados vazios`, {
-            hasQuizData: !!quizData,
-            itemsCount: (quizData as any)?.items?.length || 0
-          });
         }
       } catch (testError) {
         lastError = testError;
-        console.log(`❌ [fetchQuizData] Falha no endpoint: ${endpoint}`, {
-          error: testError instanceof Error ? testError.message : 'Unknown error',
-          status: (testError as any)?.response?.status,
-          statusText: (testError as any)?.response?.statusText
-        });
         // Continuar para o próximo endpoint
       }
     }
     
     if (!success) {
-      console.log('❌ [fetchQuizData] Todos os endpoints falharam, último erro:', {
-        error: lastError instanceof Error ? lastError.message : 'Unknown error',
-        status: (lastError as any)?.response?.status
-      });
       throw new Error('Todos os endpoints de quiz falharam');
     }
     
     // Verificar se há dados válidos
     if (!quizData || !(quizData as any).items || (quizData as any).items.length === 0) {
-      console.log('⚠️ [fetchQuizData] API retornou dados vazios, usando dados mock');
       // Não lançar erro, usar dados mock em vez disso
       return getMockQuizData();
     }
     
-    console.log('✅ [fetchQuizData] Dados do quiz carregados com sucesso:', {
-      itemsCount: (quizData as any).items.length,
-      totalCount: (quizData as any).totalCount,
-      pageNumber: (quizData as any).pageNumber,
-      pageSize: (quizData as any).pageSize
-    });
     
     return quizData as unknown as QuizApiResponse;
   } catch (error) {
-    console.log('❌ [fetchQuizData] Erro online, usando dados mock...', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-      errorType: error instanceof Error ? error.constructor.name : typeof error,
-      fullError: error
-    });
     
     const mockQuizData = getMockQuizData();
     
-    console.log('📱 [fetchQuizData] Usando dados mock:', {
-      itemsCount: mockQuizData.items?.length || 0,
-      hasItems: !!mockQuizData.items,
-      timestamp: new Date().toISOString()
-    });
     
     return mockQuizData;
   }
@@ -142,7 +103,6 @@ export const fetchQuizData = async (orderServiceId?: number): Promise<QuizApiRes
 // FUNÇÃO GENÉRICA - Mantida para compatibilidade (será removida futuramente)
 export const fetchQuizImages = async (): Promise<QuizImagesResponse> => {
   try {
-    console.log('🚀 [fetchQuizImages] Buscando imagens do quiz...');
     
     // Requisição GET para a rota especificada com parâmetros obrigatórios
     const response = await api.get<QuizImagesResponse>(`/quizReports/all?pageNumber=1&pageSize=100`);

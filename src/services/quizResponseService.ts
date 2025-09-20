@@ -12,9 +12,9 @@ const uriToBlob = async (uri: string): Promise<Blob> => {
 export const submitQuizResponse = async (
   orderServiceId: number,
   quizId: number,
-  response: string, // Padronizado conforme backend
-  reprovacao: boolean,
   observacao: string,
+  reprovacao: boolean,
+  responseValue: string, // Renomeado para evitar conflito
   arquivosUri: string[],
   imagensBase64?: ImageBase64Data[] // NOVO: Parâmetro para imagens base64
 ): Promise<void> => {
@@ -22,9 +22,9 @@ export const submitQuizResponse = async (
     console.log('🔍 [quizResponseService] DEBUG - Parâmetros recebidos:', {
       orderServiceId,
       quizId,
-      response,
-      reprovacao,
       observacao,
+      reprovacao,
+      responseValue,
       arquivosUriCount: arquivosUri.length,
       imagensBase64Count: imagensBase64?.length || 0,
       imagensBase64: imagensBase64
@@ -49,12 +49,12 @@ export const submitQuizResponse = async (
       // Usar os URIs convertidos no FormData
       const formData = new FormData();
       
-      // Adicionar campos básicos conforme estrutura padronizada
-      formData.append("orderServiceId", orderServiceId.toString());
-      formData.append("quizId", quizId.toString());
-      formData.append("response", response);
-      formData.append("reprovacao", reprovacao ? 'true' : 'false');
-      formData.append("observacao", observacao || 'N/A');
+      // Adicionar campos básicos
+      formData.append("OrderServiceId", orderServiceId.toString());
+      formData.append("QuizId", quizId.toString());
+      formData.append("Observacao", observacao || 'N/A');
+      formData.append("Reprovacao", reprovacao ? 'true' : 'false');
+      formData.append("Response", responseValue);
 
       // Adicionar imagens como URIs no FormData
       for (const uri of arquivosUri) {
@@ -84,16 +84,18 @@ export const submitQuizResponse = async (
         observacaoType: typeof observacao,
         reprovacao: reprovacao,
         reprovacaoType: typeof reprovacao,
-        responseValue: response,
-        responseValueType: typeof response,
+        responseValue: responseValue,
+        responseValueType: typeof responseValue,
         arquivosCount: arquivosUri.length
       });
       
       // Log dos valores exatos que serão enviados
       console.log('📤 [quizResponseService] Valores exatos do FormData:');
-      // Removido o loop de entries pois FormData.entries() não é confiável no React Native
+      for (const [key, value] of formData.entries()) {
+        console.log(`  ${key}: "${value}" (${typeof value})`);
+      }
 
-      const apiResponse = await api.post('/quizResponse/create', formData, {
+      const apiResponse = await api.post('quizResponse/create', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -123,7 +125,7 @@ export const submitQuizResponse = async (
       formData.append("QuizId", quizId.toString());
       formData.append("Observacao", observacao || 'N/A');
       formData.append("Reprovacao", reprovacao ? 'true' : 'false');
-      formData.append("Response", response);
+      formData.append("Response", responseValue);
       
 
       arquivosUri.forEach(async (uri: string, index: number) => {
@@ -135,7 +137,7 @@ export const submitQuizResponse = async (
         } as any);
       });
 
-      const apiResponse = await api.post('/quizResponse/create', formData, {
+      const apiResponse = await api.post('quizResponse/create', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },

@@ -1,6 +1,9 @@
-import * as SQLite from 'expo-sqlite';
+import { getSQLiteConfig } from '../../config/sqliteWebConfig';
 import { DATABASE_SCHEMA, DATABASE_INDEXES, FormRecord, AnswerRecord, AttachmentRecord, OutboxRecord, SyncStateRecord, SyncMetadataRecord } from './schema';
 import { logProcess, logError, logSuccess } from '../../utils/logging/logger';
+
+// Usar configuração compatível com web
+const SQLite = getSQLiteConfig();
 
 // Serviço de banco de dados SQLite
 export class DatabaseService {

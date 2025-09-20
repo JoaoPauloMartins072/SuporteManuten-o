@@ -22,11 +22,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [imageToDelete, setImageToDelete] = useState<string | null>(null);
 
-  // Log para debug das imagens recebidas
-  console.log('🖼️ [ImageUploader] Imagens recebidas:', {
-    count: imagensUris?.length || 0,
-    uris: imagensUris
-  });
+  // Log removido para limpeza do código
 
   // REMOVIDO: useEffect que sincronizava imageUris com imagensUris
 
@@ -87,11 +83,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({ onUpload, onDelete, image
             source={{ uri: item }} 
             style={styles.image}
             onError={(error) => {
-              console.error("❌ [ImageUploader] Erro ao carregar imagem:", {
-                uri: item,
-                error: error.nativeEvent.error,
-                errorMessage: error.nativeEvent.error?.message || 'Erro desconhecido'
-              });
+              console.error("Erro ao carregar imagem:", error.nativeEvent.error);
             }}
           />
         </TouchableOpacity>

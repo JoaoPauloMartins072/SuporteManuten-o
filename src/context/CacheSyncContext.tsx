@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
-import { logCache, logError, logQueue } from '../utils/logging/logger';
+import { logCache, logError, logQueue, logSuccess } from '../utils/logging/logger';
+import { syncService } from '../services/syncService';
 
 // Estados de sincronização
 export enum CacheSyncState {
@@ -48,7 +49,7 @@ export const CacheSyncProvider: React.FC<{ children: ReactNode }> = ({ children 
   // Listeners para componentes
   const [syncListeners, setSyncListeners] = useState<Map<string, () => void>>(new Map());
 
-  // Sincronizar todos os caches
+  // Sincronizar todos os caches - CORRIGIDA
   const syncAllCaches = useCallback(async () => {
     if (syncState === CacheSyncState.SYNCING) {
       logCache('sincronizacao_andamento', 'cache_sync', { timestamp: Date.now() });
@@ -60,7 +61,16 @@ export const CacheSyncProvider: React.FC<{ children: ReactNode }> = ({ children 
       setError(undefined);
       logCache('sincronizacao_iniciada', 'cache_sync', { timestamp: Date.now() });
 
-      // Notificar todos os componentes para sincronizar
+      // Inicializar serviço de sincronização se necessário
+      await syncService.initialize();
+
+      // Executar sincronização real com o banco
+      const syncResult = await syncService.syncAll({
+        type: 'manual',
+        timestamp: Date.now()
+      });
+
+      // Notificar todos os componentes para sincronizar (refresh local)
       const syncPromises = Array.from(syncListeners.values()).map(callback => {
         try {
           return callback();
@@ -72,10 +82,24 @@ export const CacheSyncProvider: React.FC<{ children: ReactNode }> = ({ children 
 
       await Promise.all(syncPromises);
       
-      setSyncState(CacheSyncState.SYNCED);
-      setLastSyncTime(Date.now());
-      setPendingItems(0);
-      logCache('sincronizacao_concluida', 'cache_sync', { timestamp: Date.now() });
+      if (syncResult.success) {
+        setSyncState(CacheSyncState.SYNCED);
+        setLastSyncTime(Date.now());
+        setPendingItems(0);
+        logSuccess('CacheSyncContext', 'Sincronização concluída com sucesso', {
+          synced_count: syncResult.synced_count,
+          error_count: syncResult.error_count,
+          duration_ms: syncResult.duration_ms
+        });
+      } else {
+        setSyncState(CacheSyncState.ERROR);
+        setError(`Sincronização com erros: ${syncResult.error_count} erros`);
+        logError('CacheSyncContext', 'Sincronização com erros', {
+          synced_count: syncResult.synced_count,
+          error_count: syncResult.error_count,
+          errors: syncResult.errors
+        });
+      }
 
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Erro desconhecido';

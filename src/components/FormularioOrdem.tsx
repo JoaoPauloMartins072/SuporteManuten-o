@@ -636,32 +636,24 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     });
   };
 
-  // Função para converter Base64 ou ID para URL válida (copiada do Procedimento)
+  // Função para converter Base64 ou ID para URL válida (similar ao Procedimento)
   const convertToValidImageUrl = (imageData: string): string => {
-    console.log('🔄 [FormularioOrdem] convertToValidImageUrl input:', imageData);
-    
     // Se já é uma URL válida (http/https/data), retornar diretamente
     if (imageData.startsWith('http://') || imageData.startsWith('https://') || imageData.startsWith('data:')) {
-      console.log('✅ [FormularioOrdem] URL já válida:', imageData);
       return imageData;
     }
     
     // Se é Base64, adicionar prefixo data:image
     if (imageData.startsWith('/9j/') || imageData.startsWith('iVBORw0KGgo') || imageData.startsWith('UklGR')) {
-      const result = `data:image/jpeg;base64,${imageData}`;
-      console.log('✅ [FormularioOrdem] Convertido Base64:', result.substring(0, 50) + '...');
-      return result;
+      return `data:image/jpeg;base64,${imageData}`;
     }
     
-    // Se é apenas um ID, construir URL da API (usando a mesma base URL do api.ts)
+    // Se é apenas um ID, construir URL da API
     if (imageData.length > 20 && !imageData.includes('/')) {
-      const result = `https://localhost:7210/api/storage/image/${imageData}`;
-      console.log('✅ [FormularioOrdem] Convertido ID para URL:', result);
-      return result;
+      return `https://alltec-api.ibasolutions.com.br/alltec/api/storage/image/${imageData}`;
     }
     
     // Fallback: retornar como está
-    console.log('⚠️ [FormularioOrdem] Fallback - retornando como está:', imageData);
     return imageData;
   };
 
@@ -682,47 +674,61 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       formImagesCount: formImages.length,
       savedImagesCount: savedImages.length,
       formImages: formImages,
-      savedImages: savedImages
+      savedImages: savedImages,
+      perguntaImagens: perguntaImagens.filter(img => img.idPergunta === itemId),
+      formDataItem: formData[itemId]
     });
+    
+    // Debug específico para entender a estrutura das imagens
+    if (formImages.length > 0) {
+      console.log('🔍 [FormularioOrdem] Analisando formImages:', formImages.map((img, index) => ({
+        index,
+        type: typeof img,
+        isString: typeof img === 'string',
+        isObject: typeof img === 'object',
+        hasUrl: img && typeof img === 'object' && 'url' in img,
+        url: img && typeof img === 'object' ? (img as any).url : 'N/A',
+        keys: img && typeof img === 'object' ? Object.keys(img) : 'N/A'
+      })));
+    }
     
     // Se há imagens novas no formulário, usar apenas elas (prioridade)
     // Se não há imagens novas, usar as salvas do banco
-    if (formImages.length > 0) {
-      // Mapear corretamente as imagens do formData (QuizResponseImage[])
-      const mappedImages = formImages.map(img => {
-        if (typeof img === 'string') {
-          return img;
-        } else if (img && typeof img === 'object') {
-          // Se é um QuizResponseImage, usar o campo 'url'
-          if ('url' in img && typeof img.url === 'string') {
-            return img.url;
-          }
+    const allImages = formImages.length > 0 ? formImages : savedImages;
+    
+    // Converter todas as imagens para URLs válidas (similar ao Procedimento)
+    const validImages = allImages.map(img => {
+      let imageUrl = '';
+      
+      if (typeof img === 'string') {
+        imageUrl = img;
+      } else if (img && typeof img === 'object') {
+        // Se é um QuizResponseImage, usar o campo 'url'
+        if ('url' in img && typeof img.url === 'string') {
+          imageUrl = img.url;
+        } else {
           // Fallback para outros campos possíveis
           const uri = (img as any).url || (img as any).uri || (img as any).base64;
           if (uri && typeof uri === 'string') {
-            return uri;
+            imageUrl = uri;
+          } else {
+            // Se não conseguir extrair URI, tentar converter o objeto para string
+            imageUrl = String(img);
           }
-          // Se não conseguir extrair URI, tentar converter o objeto para string
-          return String(img);
         }
-        return '';
-      }).filter(img => img !== '' && typeof img === 'string');
+      }
       
-      console.log('🖼️ [FormularioOrdem] Usando formImages (antes da conversão):', mappedImages);
-      
-      // Converter IDs para URLs válidas (como no Procedimento)
-      const convertedImages = mappedImages.map(convertToValidImageUrl);
-      console.log('🖼️ [FormularioOrdem] Usando formImages (após conversão):', convertedImages);
-      return convertedImages;
-    }
+      // Aplicar conversão para URL válida
+      return convertToValidImageUrl(imageUrl);
+    }).filter(img => img !== '' && typeof img === 'string');
     
-    const result = savedImages.filter((img): img is string => img !== '');
-    console.log('🖼️ [FormularioOrdem] Usando savedImages (antes da conversão):', result);
+    console.log('🖼️ [FormularioOrdem] Imagens finais processadas:', {
+      itemId,
+      totalImages: validImages.length,
+      images: validImages
+    });
     
-    // Converter IDs para URLs válidas (como no Procedimento)
-    const convertedSavedImages = result.map(convertToValidImageUrl);
-    console.log('🖼️ [FormularioOrdem] Usando savedImages (após conversão):', convertedSavedImages);
-    return convertedSavedImages;
+    return validImages;
   };
 
   if (loading) return <Text>Carregando dados...</Text>;

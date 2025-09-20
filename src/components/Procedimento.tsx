@@ -589,9 +589,9 @@ const Procedimento: React.FC<ProcedimentoProps> = ({ orderServiceId }) => {
       return `data:image/jpeg;base64,${imageData}`;
     }
     
-    // Se é apenas um ID, construir URL da API (usando a mesma base URL do api.ts)
+    // Se é apenas um ID, construir URL da API
     if (imageData.length > 20 && !imageData.includes('/')) {
-      return `https://localhost:7210/api/storage/image/${imageData}`;
+      return `https://alltec-api.ibasolutions.com.br/alltec/api/storage/image/${imageData}`;
     }
     
     // Fallback: retornar como está

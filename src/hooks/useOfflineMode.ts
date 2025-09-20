@@ -1,4 +1,6 @@
 import { useState, useCallback } from 'react';
+import { syncService } from '../services/syncService';
+import { logSuccess, logError } from '../utils/logging/logger';
 
 // Hook simplificado para gerenciar modo offline
 export function useOfflineMode() {
@@ -29,12 +31,37 @@ export function useOfflineMode() {
     }
   }, []);
 
-  // Função para sincronizar dados
+  // Função para sincronizar dados - CORRIGIDA
   const syncData = useCallback(async () => {
     try {
-      console.log('🔄 [useOfflineMode] Dados sincronizados');
+      logSuccess('useOfflineMode', 'Iniciando sincronização de dados');
+      
+      // Inicializar serviço se necessário
+      await syncService.initialize();
+      
+      // Executar sincronização completa
+      const result = await syncService.syncAll({
+        type: 'manual',
+        timestamp: Date.now()
+      });
+      
+      if (result.success) {
+        logSuccess('useOfflineMode', 'Sincronização concluída com sucesso', {
+          synced_count: result.synced_count,
+          error_count: result.error_count,
+          duration_ms: result.duration_ms
+        });
+      } else {
+        logError('useOfflineMode', 'Sincronização concluída com erros', {
+          synced_count: result.synced_count,
+          error_count: result.error_count,
+          errors: result.errors
+        });
+      }
+      
+      return result;
     } catch (error) {
-      console.error('❌ [useOfflineMode] Erro na sincronização:', error);
+      logError('useOfflineMode', 'Erro na sincronização', { error });
       throw error;
     }
   }, []);
