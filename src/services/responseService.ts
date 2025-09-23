@@ -1,5 +1,5 @@
 import api from './api';
-import mime from "mime";
+// import mime from "mime"; // Removido temporariamente para evitar erro de módulo
 
 export const enviarRespostasComissionamento = async (ordemServicoId: number, dados: any): Promise<void> => {
   try {
@@ -7,16 +7,23 @@ export const enviarRespostasComissionamento = async (ordemServicoId: number, dad
     // Mapear as respostas para os campos booleanos da tabela OrdemServicoResponse
     // Vamos usar os IDs reais que estão sendo enviados
     const requestData = {
-      ordemServicoId: ordemServicoId,
+      OrdemServicoId: ordemServicoId, // Nome correto do campo (PascalCase)
       // Mapear baseado nos IDs reais que estão sendo enviados
-      instalacaoReportPadrao: dados[2] === 'OK' || false,
-      checkListPreenchido: dados[3] === 'OK' || false,
-      documentoFoto: dados[4] === 'OK' || false,
-      ordemAssinada: dados[5] === 'OK' || false,
-      testeRun: dados[7] === 'OK' || false,
-      testeFuncionamento: dados[8] === 'OK' || false
+      InstalacaoReportPadrao: dados[2] === 'OK',
+      CheckListPreenchido: dados[3] === 'OK',
+      DocumentoFoto: dados[4] === 'OK',
+      OrdemAssinada: dados[5] === 'OK',
+      TesteRun: dados[7] === 'OK',
+      TesteFuncionamento: dados[8] === 'OK'
     };
     
+    console.log('🔍 [enviarRespostasComissionamento] Dados que serão enviados:', {
+      requestData,
+      ordemServicoId,
+      ordemServicoIdType: typeof ordemServicoId,
+      dados: dados,
+      dadosLength: dados?.length
+    });
     
     const response = await api.post('/orderServiceResponse/create', requestData);
   } catch (error: any) {
@@ -29,8 +36,8 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
   try {
     for (const resposta of respostas) {
       const formData = new FormData();
-      formData.append("OrderServiceId", orderServiceId.toString());
-      formData.append("QuizReportId", resposta.quizReportId.toString());
+      formData.append("OrderServiceId", orderServiceId.toString()); // FormData precisa de string
+      formData.append("QuizReportId", resposta.quizReportId.toString()); // FormData precisa de string
       formData.append("Observacao", resposta.observacao || '');
 
       // CORREÇÃO: Só processar arquivos se existirem
@@ -48,11 +55,12 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
               const newImageUri = "file://" + uri.split("file:/").join("");
               formData.append('Arquivos', {
                 uri: newImageUri,
-                type: mime.getType(newImageUri) || 'application/octet-stream',
+                type: 'image/jpeg', // Tipo fixo para evitar erro de módulo
                 name: newImageUri.split("/").pop(),
               } as any);
             }
-          } catch (error) {
+          } catch (error: any) {
+            console.error('❌ [enviarRespostasQuiz] Erro ao processar arquivo:', error);
           }
         }
       }
@@ -63,7 +71,7 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
         }
       });
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erro ao enviar respostas do quiz:', error.message);
     throw error;
   }
@@ -73,7 +81,7 @@ export const fetchQuizReportResponses = async (orderServiceId: number) => {
   try {
     const response = await api.get(`/quizReportResponses/${orderServiceId}`);
     return response.data; // Certifique-se de que o backend retorna as respostas no formato correto
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erro ao buscar respostas do quiz:', error.message);
     throw error;
   }
@@ -95,7 +103,7 @@ export const fetchQuizResponsesProcedimento = async (orderServiceId: number) => 
         return [];
       }
       
-      console.error('Erro ao buscar respostas do procedimento:', error.message);
+      console.error('Erro ao buscar respostas do procedimento:', (error as any).message);
       throw error;
   }
 };
@@ -105,10 +113,11 @@ export const fetchComissionamentoResponses = async (orderServiceId: number): Pro
     
     // Tentar diferentes endpoints possíveis
     const endpoints = [
-      `/orderServiceResponse/searchOrderService?orderServiceId=${orderServiceId}`,
-      `/orderServiceResponse?orderServiceId=${orderServiceId}`,
-      `/orderServiceResponse/all?orderServiceId=${orderServiceId}`,
-      `/orderServiceResponse/search?orderServiceId=${orderServiceId}`
+      //`/orderServiceResponse/searchOrderService?orderServiceId=${orderServiceId}`,
+      //`/orderServiceResponse?orderServiceId=${orderServiceId}`,
+      //`/orderServiceResponse/all?orderServiceId=${orderServiceId}`,
+      //`/orderServiceResponse/search?orderServiceId=${orderServiceId}`
+      `/orderServiceResponse/${orderServiceId}`
     ];
     
     let lastError: any = null;
@@ -181,7 +190,7 @@ export const fetchComissionamentoResponses = async (orderServiceId: number): Pro
       return {};
     }
     
-    console.error('❌ [fetchComissionamentoResponses] Erro ao buscar respostas de comissionamento:', error.message);
+    console.error('❌ [fetchComissionamentoResponses] Erro ao buscar respostas de comissionamento:', (error as any).message);
     throw error;
   }
 };

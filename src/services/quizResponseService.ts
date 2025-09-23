@@ -91,9 +91,7 @@ export const submitQuizResponse = async (
       
       // Log dos valores exatos que serão enviados
       console.log('📤 [quizResponseService] Valores exatos do FormData:');
-      for (const [key, value] of formData.entries()) {
-        console.log(`  ${key}: "${value}" (${typeof value})`);
-      }
+      // Removido FormData.entries() que não é suportado em React Native
 
       const apiResponse = await api.post('quizResponse/create', formData, {
         headers: {
@@ -132,7 +130,7 @@ export const submitQuizResponse = async (
         const newImageUri = "file:///" + uri.split("file:/").join("");
         formData.append('Arquivos', {
           uri: newImageUri,
-          type: mime.getType(newImageUri),
+          type: mime.getType(newImageUri) || 'image/jpeg',
           name: newImageUri.split("/").pop(),
         } as any);
       });

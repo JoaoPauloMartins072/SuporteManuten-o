@@ -13,7 +13,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import { fetchOrderDetails } from '../services/orderService';
 import { useCacheSync } from '../context/CacheSyncContext';
-import FormularioOrdem from '../components/FormularioOrdem';
+
 import Procedimento from '../components/Procedimento';
 import Comissionamento from '../components/Comissionamento';
 import Assinatura from '../components/Assinatura/Assinatura';
@@ -21,6 +21,7 @@ import { OrdemDeServico } from '../types/interfaces/OsAgendadosInterfaces';
 import { logError } from '../utils/logging/logger';
 import { useOfflineMode } from '../hooks/useOfflineMode';
 import { useOfflineData } from '../hooks/useOfflineData';
+import FormularioOrdem from '../components/FormularioOrdem';
 
 interface DetalheOrdemProps {
   route: any;

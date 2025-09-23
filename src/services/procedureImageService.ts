@@ -15,7 +15,7 @@ export const fetchProcedureImages = async (orderServiceId: number): Promise<Proc
     try {
       const response = await api.get(`/quizReportResponseImagens`, {
         params: {
-          orderServiceId: orderServiceId,
+          orderServiceId: orderServiceId, // Enviando como int (backend espera int)
         }
       });
       
@@ -27,7 +27,7 @@ export const fetchProcedureImages = async (orderServiceId: number): Promise<Proc
       // Fallback: usar o endpoint genérico de imagens
       const response = await api.get(`/quizResponseImagens`, {
         params: {
-          orderServiceId: orderServiceId,
+          orderServiceId: orderServiceId, // Enviando como int (backend espera int)
         }
       });
       

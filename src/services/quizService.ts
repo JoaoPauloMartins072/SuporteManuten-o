@@ -1,12 +1,12 @@
 
-import { QuizApiResponse } from '../types/interfaces/FormularioInterfaces';
-import { QuizImagesResponse } from '../types/interfaces/ProcedimentoInterfaces';
 import * as FileSystem from 'expo-file-system';
-import { Platform } from 'react-native';
+
 // import { OfflineQuizService } from './offlineQuizService'; // Removido - arquivo não existe
 // import OfflineResponseService from './offlineResponseService'; // Removido - não usado neste arquivo
 
 import api from './api';
+import { QuizApiResponse } from '../types/interfaces/FormularioInterfaces.js';
+import { QuizImagesResponse } from '../types/interfaces/ProcedimentoInterfaces.js';
 
 // Função para dados mock reutilizável
 const getMockQuizData = (): QuizApiResponse => {
@@ -279,7 +279,7 @@ export const fetchSavedResponses = async (orderServiceId: number): Promise<any> 
 
     const response = await api.get(`/quizResponse/searchOrderService`, {
       params: {
-        orderServiceId: orderServiceId
+        orderServiceId: orderServiceId // Enviando como int (backend espera int)
       }
     });
     const responses = response.data;
