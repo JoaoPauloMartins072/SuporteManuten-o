@@ -90,20 +90,18 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
             };
             
             base64Images.push(imageData);
-            
-            // Usar base64 diretamente como URI (como no Procedimento)
             perguntaImagens.push({
               idPergunta: response.quizId,
               imagemUri: image.base64
             });
           } else if (image.url) {
-            // Imagem está como URL, usar diretamente (como no Procedimento)
+            // Imagem está como URL, usar diretamente
             perguntaImagens.push({
               idPergunta: response.quizId,
               imagemUri: image.url
             });
           } else if (image.id) {
-            // Backend retorna apenas ID, construir URL da API (como no Procedimento)
+            // Backend retorna apenas ID, construir URL da API
             const imageUrl = `https://alltec-api.ibasolutions.com.br/alltec/api/storage/image/${image.id}`;
             perguntaImagens.push({
               idPergunta: response.quizId,
@@ -148,21 +146,10 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         const quizData = offlineData.quizData;
         const savedResponses = offlineData.savedResponses || [];
 
-        console.log('📱 [FORM1 FORMULÁRIO] Usando dados offline:', {
-          perguntas: (quizData.items || []).map((item: any) => ({
-            id: item.id,
-            pergunta: item.pergunta,
-            idPai: item.idPai
-          })),
-          respostas: (savedResponses || []).map((response: any) => ({
-            id: response.id,
-            quizId: response.quizId,
-            resposta: response.resposta,
-            observacao: response.observacao,
-            imagens: response.imagens?.map((img: any) => img.id) || [],
-            createdAt: response.createdAt,
-            updatedAt: response.updatedAt
-          }))
+        logCache('dados_offline', 'formulario_ordem', { 
+          orderServiceId, 
+          itemsCount: (quizData.items || []).length,
+          responsesCount: (savedResponses || []).length
         });
 
         // Processar respostas salvas
@@ -195,9 +182,9 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       try {
         savedResponses = await fetchSavedResponses(orderServiceId);
       } catch (error) {
-        console.log('⚠️ [FORM1 FORMULÁRIO] Nenhuma resposta encontrada, continuando sem respostas salvas:', {
-          orderServiceId,
-          error: error instanceof Error ? error.message : 'Unknown error'
+        logError('FormularioOrdem', 'Nenhuma resposta encontrada', { 
+          orderServiceId, 
+          error: error instanceof Error ? error.message : 'Unknown error' 
         });
         savedResponses = [];
       }
@@ -327,14 +314,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       // Converter para base64
       const imageData = await createFormImageData(imagemUri, `form_${id}_${Date.now()}.jpg`);
       
-      console.log('🖼️ [FormularioOrdem] Imagem convertida para base64:', {
-        quizId: id,
-        imageId: imageData.id,
-        fileName: imageData.fileName,
-        size: imageData.size,
-        mimeType: imageData.mimeType,
-        base64Length: imageData.base64.length
-      });
+      // Imagem convertida com sucesso
       
       // Atualizar estado das imagens base64
       setFormImagesBase64(prev => {
@@ -342,11 +322,7 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
           ...prev,
           [id]: [...(prev[id] || []), imageData]
         };
-        console.log('📸 [FormularioOrdem] Estado atualizado:', {
-          quizId: id,
-          totalImages: newState[id].length,
-          allImages: Object.keys(newState).map(k => ({ quizId: k, count: newState[Number(k)].length }))
-        });
+        // Estado atualizado
         return newState;
       });
       
@@ -409,25 +385,18 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
     const base64Images = formImagesBase64[subItemId] || [];
     const itemData = formData[subItemId];
 
-    console.log('📋 [FormularioOrdem] Preparando dados para envio:', {
-      subItemId,
-      itemToSubmit: itemToSubmit?.id,
-      perguntasCount: perguntas.length,
-      base64ImagesCount: base64Images.length,
-      hasValidSelection: itemData?.selected && itemData.selected.trim() !== '' && itemData.selected !== null,
-      base64Images: base64Images.map(img => ({
-        id: img.id,
-        fileName: img.fileName,
-        size: img.size,
-        mimeType: img.mimeType
-      }))
+    // Log apenas informações essenciais
+    logForm('preparando_envio', 'formulario_ordem', { 
+      subItemId, 
+      quizId: itemToSubmit?.id,
+      hasImages: base64Images.length > 0 
     });
 
     if (!itemToSubmit) return null;
 
     // Verificar se tem seleção válida antes de enviar
     if (!itemData?.selected || itemData.selected.trim() === '' || itemData.selected === '') {
-      console.log('❌ [FormularioOrdem] Não é possível enviar: campo de seleção vazio');
+      logError('FormularioOrdem', 'Campo de seleção vazio', { subItemId });
       return null;
     }
 
@@ -440,14 +409,11 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
       imagensBase64: base64Images, // NOVO: Incluir imagens base64
     };
 
-    console.log('📤 [FormularioOrdem] Dados finais para envio:', {
-      ...responseData,
-      imagensBase64: responseData.imagensBase64.map(img => ({
-        id: img.id,
-        fileName: img.fileName,
-        size: img.size,
-        base64Length: img.base64.length
-      }))
+    // Log apenas dados essenciais para envio
+    logForm('dados_finais', 'formulario_ordem', {
+      quizId: responseData.quizId,
+      response: responseData.response,
+      hasImages: responseData.imagensBase64.length > 0
     });
 
     return responseData;
@@ -514,13 +480,13 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
 
     // Verificar se já tem resposta salva no banco
     if (hasSavedResponse(subItemId)) {
-      console.log('⚠️ [FormularioOrdem] Item já tem resposta salva no banco, não pode ser enviado novamente');
+      logForm('ja_enviado', 'formulario_ordem', { subItemId });
       return;
     }
 
     const resposta = prepareResponseData(subItemId);
     if (!resposta) {
-      console.log('❌ [FormularioOrdem] Dados inválidos para envio');
+      logError('FormularioOrdem', 'Dados inválidos para envio', { subItemId });
       return;
     }
 
@@ -543,15 +509,15 @@ const FormularioOrdem: React.FC<FormularioOrdemProps> = ({ orderServiceId }) => 
         return;
       }
 
-      // Se estiver online, tentar enviar normalmente (modificado para base64)
+      // Se estiver online, tentar enviar normalmente
       await submitQuizResponse(
         resposta.orderServiceId,
         resposta.quizId,
-        resposta.response, // Padronizado conforme backend
-        false, // reprovacao sempre false agora
-        resposta.observacao,
+        resposta.observacao, // CORREÇÃO: observacao no 3º parâmetro
+        false, // reprovacao sempre false
+        resposta.response, // CORREÇÃO: response no 5º parâmetro
         resposta.ArquivosUri.filter((uri): uri is string => typeof uri === 'string'),
-        resposta.imagensBase64 || [] // NOVO: Incluir imagens base64
+        resposta.imagensBase64 || []
       );
       
       // Marcar como enviado
