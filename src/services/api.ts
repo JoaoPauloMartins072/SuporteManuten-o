@@ -15,8 +15,8 @@ export const setAuthCallbacks = (refresh: () => Promise<boolean>, logout: () => 
 const api = axios.create({
   //baseURL: 'https://0554-7f0-b580-2c1e-b507-3181-c2a3-7c8d.ngrok-free.app/api/', // URL ngrokantigaexempl
   //baseURL: 'https://97b93cbfa6a3.ngrok-free.app/api', // URL ngrok
-  //baseURL: 'https://alltec-api.ibasolutions.com.br/alltec/api', // URL de produção
-  baseURL: 'https://localhost:7210/api', // URL local para testes
+  baseURL: 'https://alltec-api.ibasolutions.com.br/alltec/api', // URL de produção
+  //baseURL: 'https://localhost:7210/api', // URL local para testes
   timeout: 60000,
   headers: { 
     'Content-Type': 'application/json', 
