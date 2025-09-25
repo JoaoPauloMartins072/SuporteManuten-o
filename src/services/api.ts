@@ -15,8 +15,8 @@ export const setAuthCallbacks = (refresh: () => Promise<boolean>, logout: () => 
 const api = axios.create({
   //baseURL: 'https://0554-7f0-b580-2c1e-b507-3181-c2a3-7c8d.ngrok-free.app/api/', // URL ngrokantigaexempl
   //baseURL: 'https://97b93cbfa6a3.ngrok-free.app/api', // URL ngrok
-  baseURL: 'https://alltec-api.ibasolutions.com.br/alltec/api', // URL de produção
-  //baseURL: 'https://localhost:7210/api', // URL local para testes
+  //baseURL: 'https://alltec-api.ibasolutions.com.br/alltec/api', // URL de produção
+  baseURL: 'https://localhost:7210/api', // URL local para testes
   timeout: 60000,
   headers: { 
     'Content-Type': 'application/json', 
@@ -48,12 +48,11 @@ api.interceptors.response.use(
 
     if (error.response) {
       const { status, data, headers } = error.response;
-      console.log(data);
 
       if (status === 401) {
         // Verificar se é uma tentativa de refresh para evitar loop infinito
         if (originalRequest._retry) {
-          console.error('Refresh token falhou, fazendo logout');
+          console.error('❌ [API] Refresh token falhou, fazendo logout');
           if (logoutCallback) {
             await logoutCallback();
           }
@@ -61,7 +60,7 @@ api.interceptors.response.use(
         }
 
         if (data.message === 'Usuário desabilitado') {
-          console.error('Usuário desabilitado. Redirecionando...');
+          console.error('❌ [API] Usuário desabilitado. Redirecionando...');
           await removeToken();
           return Promise.reject(error);
         }
@@ -74,7 +73,7 @@ api.interceptors.response.use(
 
         // Tentar refresh do token
         try {
-          console.log('Token expirado, tentando refresh automático...');
+          console.log('🔄 [API] Token expirado, tentando refresh automático...');
           originalRequest._retry = true;
           
           const refreshSuccess = refreshTokenCallback ? await refreshTokenCallback() : false;
@@ -89,7 +88,7 @@ api.interceptors.response.use(
             }
           }
         } catch (refreshError) {
-          console.error('Erro no refresh automático:', refreshError);
+          console.error('❌ [API] Erro no refresh automático:', refreshError);
         }
 
         // Se chegou aqui, refresh falhou

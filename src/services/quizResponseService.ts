@@ -1,6 +1,5 @@
 // src/services/quizResponseService.ts
 import api from './api';
-import mime from "mime";
 import { ImageBase64Data, ImageBase64Service } from './imageBase64Service';
 
 const uriToBlob = async (uri: string): Promise<Blob> => {
@@ -19,20 +18,9 @@ export const submitQuizResponse = async (
   imagensBase64?: ImageBase64Data[] // NOVO: Parâmetro para imagens base64
 ): Promise<void> => {
   try {
-    console.log('🔍 [quizResponseService] DEBUG - Parâmetros recebidos:', {
-      orderServiceId,
-      quizId,
-      observacao,
-      reprovacao,
-      responseValue,
-      arquivosUriCount: arquivosUri.length,
-      imagensBase64Count: imagensBase64?.length || 0,
-      imagensBase64: imagensBase64
-    });
-
     // Usar FormData com URIs (formato original que funciona)
     if (imagensBase64 && imagensBase64.length > 0) {
-      console.log('📤 [quizResponseService] Convertendo base64 para URIs e enviando com FormData:', {
+      console.log('📤 [QuizResponse] Enviando imagens via FormData:', {
         orderServiceId,
         quizId,
         imagesCount: imagensBase64.length
@@ -40,11 +28,6 @@ export const submitQuizResponse = async (
 
       // Converter base64 de volta para URIs para FormData
       const arquivosUri = imagensBase64.map(img => ImageBase64Service.convertBase64ToUri(img.base64));
-      
-      console.log('📤 [quizResponseService] URIs convertidos:', {
-        arquivosUri,
-        count: arquivosUri.length
-      });
 
       // Usar os URIs convertidos no FormData
       const formData = new FormData();
@@ -61,37 +44,10 @@ export const submitQuizResponse = async (
         try {
           const blob = await uriToBlob(uri);
           formData.append('Arquivos', blob, `image_${Date.now()}.jpg`);
-          console.log('📤 [quizResponseService] Imagem adicionada ao FormData:', {
-            uri: uri.substring(0, 50) + '...',
-            blobSize: blob.size,
-            blobType: blob.type
-          });
         } catch (error) {
-          console.error('❌ [quizResponseService] Erro ao converter URI para blob:', {
-            uri: uri.substring(0, 50) + '...',
-            error
-          });
+          console.error('❌ [QuizResponse] Erro ao converter URI para blob:', error);
         }
       }
-
-      // Log detalhado do FormData antes do envio
-      console.log('📤 [quizResponseService] FormData preparado:', {
-        orderServiceId: orderServiceId,
-        orderServiceIdType: typeof orderServiceId,
-        quizId: quizId,
-        quizIdType: typeof quizId,
-        observacao: observacao,
-        observacaoType: typeof observacao,
-        reprovacao: reprovacao,
-        reprovacaoType: typeof reprovacao,
-        responseValue: responseValue,
-        responseValueType: typeof responseValue,
-        arquivosCount: arquivosUri.length
-      });
-      
-      // Log dos valores exatos que serão enviados
-      console.log('📤 [quizResponseService] Valores exatos do FormData:');
-      // Removido FormData.entries() que não é suportado em React Native
 
       const apiResponse = await api.post('quizResponse/create', formData, {
         headers: {
@@ -100,21 +56,13 @@ export const submitQuizResponse = async (
       });
 
       if (apiResponse.status === 201 || apiResponse.status === 200) {
-        console.log('✅ [quizResponseService] Dados enviados com FormData + URIs convertidos:', apiResponse.data);
+        console.log('✅ [QuizResponse] Dados enviados com sucesso');
       } else {
-        console.error('❌ [quizResponseService] Erro ao enviar dados:', {
-          status: apiResponse.status,
-          statusText: apiResponse.statusText,
-          data: apiResponse.data
-        });
+        console.error('❌ [QuizResponse] Erro ao enviar dados:', apiResponse.status);
       }
     } else {
       // Fallback: usar FormData com URIs (compatibilidade)
-      console.log('📤 [quizResponseService] Enviando com FormData (fallback):', {
-        orderServiceId,
-        quizId,
-        arquivosCount: arquivosUri.length
-      });
+      console.log('📤 [QuizResponse] Enviando com FormData (fallback)');
 
       const formData = new FormData();
       
@@ -130,7 +78,7 @@ export const submitQuizResponse = async (
         const newImageUri = "file:///" + uri.split("file:/").join("");
         formData.append('Arquivos', {
           uri: newImageUri,
-          type: mime.getType(newImageUri) || 'image/jpeg',
+          type: 'image/jpeg',
           name: newImageUri.split("/").pop(),
         } as any);
       });
@@ -142,19 +90,13 @@ export const submitQuizResponse = async (
       });
 
       if (apiResponse.status === 201 || apiResponse.status === 200) {
-        console.log('✅ [quizResponseService] Dados enviados com FormData:', apiResponse.data);
+        console.log('✅ [QuizResponse] Dados enviados com sucesso');
       } else {
-        console.error('❌ [quizResponseService] Erro ao enviar dados:', apiResponse.status);
+        console.error('❌ [QuizResponse] Erro ao enviar dados:', apiResponse.status);
       }
     }
   } catch (error: any) {
-    console.error('❌ [quizResponseService] Erro ao enviar dados:', {
-      error,
-      message: error.message,
-      response: error.response?.data,
-      status: error.response?.status,
-      statusText: error.response?.statusText
-    });
+    console.error('❌ [QuizResponse] Erro ao enviar dados:', error.message);
     throw new Error('Falha ao enviar os dados ao servidor');
   }
 };

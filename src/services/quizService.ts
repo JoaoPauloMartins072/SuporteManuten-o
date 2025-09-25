@@ -272,10 +272,7 @@ export const fetchComissionamentoQuestions = async (): Promise<QuizImagesRespons
 
 export const fetchSavedResponses = async (orderServiceId: number): Promise<any> => {
   try {
-    console.log('📡 [fetchSavedResponses] Tentando buscar respostas online...', {
-      orderServiceId,
-      timestamp: new Date().toISOString()
-    });
+    // Buscando respostas salvas
 
     const response = await api.get(`/quizResponse/searchOrderService`, {
       params: {
@@ -292,11 +289,7 @@ export const fetchSavedResponses = async (orderServiceId: number): Promise<any> 
     // Se for erro 400, 404 ou qualquer erro de validação, retornar array vazio
     if (error.response?.status === 400 || error.response?.status === 404 || 
         error.message.includes('400') || error.message.includes('404')) {
-      console.log('⚠️ [fetchSavedResponses] Nenhuma resposta encontrada para esta ordem de serviço:', {
-        orderServiceId,
-        status: error.response?.status,
-        message: 'Nenhuma resposta salva encontrada para a Ordem de Serviço'
-      });
+      // Nenhuma resposta encontrada (normal para ordens novas)
       return [];
     }
     

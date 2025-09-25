@@ -43,7 +43,7 @@ export class ImageBase64Service {
    */
   static async convertUriToBase64(uri: string): Promise<string> {
     try {
-      logProcess('ImageBase64Service', 'Convertendo URI para base64', { uri: uri.substring(0, 50) + '...', isWeb });
+      // Convertendo URI para base64
       
       // Se já é uma data URI, retornar diretamente
       if (uri.startsWith('data:')) {
@@ -120,11 +120,7 @@ export class ImageBase64Service {
     try {
       const compressionOptions = { ...this.DEFAULT_COMPRESSION, ...options };
       
-      logProcess('ImageBase64Service', 'Comprimindo imagem', { 
-        uri: uri.substring(0, 50) + '...',
-        options: compressionOptions,
-        isWeb
-      });
+      // Comprimindo imagem
 
       // Se já é uma data URI, retornar diretamente (já está "comprimida")
       if (uri.startsWith('data:')) {
@@ -235,7 +231,7 @@ export class ImageBase64Service {
     fileNamePrefix: string = 'image'
   ): Promise<ImageBase64Data[]> {
     try {
-      logProcess('ImageBase64Service', 'Convertendo array de URIs', { count: uris.length });
+      // Convertendo array de URIs
       
       const promises = uris.map(async (uri, index) => {
         const fileName = `${fileNamePrefix}_${index + 1}.jpg`;

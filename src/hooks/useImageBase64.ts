@@ -41,7 +41,7 @@ export const useImageBase64 = (): UseImageBase64Return => {
       setConverting(true);
       setError(null);
       
-      logProcess('useImageBase64', 'Iniciando conversão URI para base64', { uri: uri.substring(0, 50) + '...' });
+      // Iniciando conversão URI para base64
       
       const base64 = await ImageBase64Service.convertUriToBase64(uri);
       
@@ -83,7 +83,7 @@ export const useImageBase64 = (): UseImageBase64Return => {
       setConverting(true);
       setError(null);
       
-      logProcess('useImageBase64', 'Iniciando conversão de array', { count: uris.length });
+      // Iniciando conversão de array
       
       const images = await ImageBase64Service.convertUrisToBase64Array(uris, fileNamePrefix);
       
@@ -125,10 +125,7 @@ export const useImageBase64 = (): UseImageBase64Return => {
       setCompressing(true);
       setError(null);
       
-      logProcess('useImageBase64', 'Iniciando compressão e conversão', { 
-        uri: uri.substring(0, 50) + '...',
-        options 
-      });
+      // Iniciando compressão e conversão
       
       const base64 = await ImageBase64Service.compressImage(uri, options);
       
@@ -182,7 +179,7 @@ export const useImageBase64 = (): UseImageBase64Return => {
       setConverting(true);
       setError(null);
       
-      logProcess('useImageBase64', 'Criando dados de imagem para formulário', { fileName });
+      // Criando dados de imagem para formulário
       
       const imageData = await ImageBase64Service.createImageBase64Data(uri, fileName);
       
@@ -212,10 +209,7 @@ export const useImageBase64 = (): UseImageBase64Return => {
     try {
       setError(null);
       
-      logProcess('useImageBase64', 'Criando dados de assinatura', { 
-        clienteNome,
-        clienteEmail 
-      });
+      // Criando dados de assinatura
       
       const assinaturaData = ImageBase64Service.createAssinaturaBase64Data(
         base64,

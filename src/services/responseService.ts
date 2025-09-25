@@ -17,17 +17,11 @@ export const enviarRespostasComissionamento = async (ordemServicoId: number, dad
       TesteFuncionamento: dados[8] === 'OK'
     };
     
-    console.log('🔍 [enviarRespostasComissionamento] Dados que serão enviados:', {
-      requestData,
-      ordemServicoId,
-      ordemServicoIdType: typeof ordemServicoId,
-      dados: dados,
-      dadosLength: dados?.length
-    });
+    console.log('📤 [Comissionamento] Enviando respostas:', { ordemServicoId });
     
     const response = await api.post('/orderServiceResponse/create', requestData);
   } catch (error: any) {
-    console.error('❌ [enviarRespostasComissionamento] Erro ao enviar respostas:', error.message);
+    console.error('❌ [Comissionamento] Erro ao enviar respostas:', error.message);
     throw error;
   }
 };
@@ -60,7 +54,7 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
               } as any);
             }
           } catch (error: any) {
-            console.error('❌ [enviarRespostasQuiz] Erro ao processar arquivo:', error);
+            console.error('❌ [Quiz] Erro ao processar arquivo:', error);
           }
         }
       }
@@ -72,7 +66,7 @@ export const enviarRespostasQuiz = async (orderServiceId: number, respostas: any
       });
     }
   } catch (error: any) {
-    console.error('Erro ao enviar respostas do quiz:', error.message);
+    console.error('❌ [Quiz] Erro ao enviar respostas:', error.message);
     throw error;
   }
 };
@@ -82,7 +76,7 @@ export const fetchQuizReportResponses = async (orderServiceId: number) => {
     const response = await api.get(`/quizReportResponses/${orderServiceId}`);
     return response.data; // Certifique-se de que o backend retorna as respostas no formato correto
   } catch (error: any) {
-    console.error('Erro ao buscar respostas do quiz:', error.message);
+    console.error('❌ [Quiz] Erro ao buscar respostas:', error.message);
     throw error;
   }
 };
@@ -103,7 +97,7 @@ export const fetchQuizResponsesProcedimento = async (orderServiceId: number) => 
         return [];
       }
       
-      console.error('Erro ao buscar respostas do procedimento:', (error as any).message);
+      console.error('❌ [Procedimento] Erro ao buscar respostas:', (error as any).message);
       throw error;
   }
 };
@@ -190,7 +184,7 @@ export const fetchComissionamentoResponses = async (orderServiceId: number): Pro
       return {};
     }
     
-    console.error('❌ [fetchComissionamentoResponses] Erro ao buscar respostas de comissionamento:', (error as any).message);
+    console.error('❌ [Comissionamento] Erro ao buscar respostas:', (error as any).message);
     throw error;
   }
 };
